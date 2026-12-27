@@ -50,6 +50,11 @@ describe('slugifyTitle & normalizeYoutubeShortLink', () => {
     expect(
       normalizeYoutubeShortLink('https://www.youtube.com/shorts/dQw4w9WgXcQ'),
     ).toBe('https://youtu.be/dQw4w9WgXcQ');
+    expect(
+      normalizeYoutubeShortLink(
+        'https://www.youtube.com/embed/dQw4w9WgXcQ?start=30',
+      ),
+    ).toBe('https://youtu.be/dQw4w9WgXcQ?t=30');
   });
 });
 
@@ -71,6 +76,9 @@ describe('extractStartParam', () => {
       3723,
     );
     expect(extractStartParam('https://youtu.be/ByXuk9QqQkk?t=2m')).toBe(120);
+    expect(
+      extractStartParam('https://www.youtube.com/embed/ByXuk9QqQkk?start=30'),
+    ).toBe(30);
     expect(
       extractStartParam('https://youtu.be/ByXuk9QqQkk?t=1m30sfoo'),
     ).toBeUndefined();
@@ -556,6 +564,49 @@ describe('EditorApp', () => {
         configurable: true,
       });
     }
+  });
+
+  it('commits timeline duration on blur without clamping mid-typing', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({}),
+    }) as unknown as typeof fetch;
+
+    render(
+      <EditorApp
+        initialFilm={sampleFilm}
+        initialSlug="spirited-away"
+        dataBaseUrl="https://example.com"
+        submitApiUrl=""
+        turnstileSiteKey=""
+        fetchImpl={mockFetch}
+      />,
+    );
+
+    const durationInput = screen.getByLabelText(
+      /Timeline duration/,
+    ) as HTMLInputElement;
+
+    // Typing a leading digit smaller than 60 must not clamp immediately
+    fireEvent.change(durationInput, { target: { value: '5' } });
+    expect(durationInput.value).toBe('5');
+
+    // Finishing the multi-digit value and blurring commits it
+    fireEvent.change(durationInput, { target: { value: '5400' } });
+    fireEvent.blur(durationInput);
+    expect(screen.getByLabelText(/Timeline duration/)).toHaveValue(5400);
+
+    // Blurring with a value below 60 clamps to 60
+    const updatedInput = screen.getByLabelText(
+      /Timeline duration/,
+    ) as HTMLInputElement;
+    fireEvent.change(updatedInput, { target: { value: '10' } });
+    fireEvent.blur(updatedInput);
+    expect(screen.getByLabelText(/Timeline duration/)).toHaveValue(60);
+
+    await waitFor(() => {
+      expect(mockFetch).toHaveBeenCalledWith('https://example.com/index.json');
+    });
   });
 });
 

@@ -119,7 +119,7 @@ export function normalizeYoutubeShortLink(rawUrl: string): string {
     if (!videoId || !/^[\w-]+$/.test(videoId)) {
       return trimmed;
     }
-    const t = parsed.searchParams.get('t');
+    const t = parsed.searchParams.get('t') ?? parsed.searchParams.get('start');
     return t
       ? `https://youtu.be/${videoId}?t=${encodeURIComponent(t)}`
       : `https://youtu.be/${videoId}`;
@@ -148,7 +148,7 @@ export function parseFlexibleTime(input: string): number | null {
 export function extractStartParam(url: string): number | undefined {
   try {
     const parsed = new URL(url);
-    const t = parsed.searchParams.get('t');
+    const t = parsed.searchParams.get('t') ?? parsed.searchParams.get('start');
     if (!t) return undefined;
     if (/^\d+s?$/i.test(t)) {
       return Number.parseInt(t, 10);
@@ -899,10 +899,13 @@ export default function EditorApp({
                     type="number"
                     min={60}
                     step={60}
-                    value={duration}
-                    onChange={(e) =>
-                      setDuration(Math.max(60, Number(e.target.value) || 60))
-                    }
+                    key={duration}
+                    defaultValue={duration}
+                    onBlur={(e) => {
+                      const next = Math.max(60, Number(e.target.value) || 60);
+                      e.target.value = String(next);
+                      setDuration(next);
+                    }}
                     className="w-24 rounded-[2px] border border-[#2a2418] bg-[#13110e] px-2 py-0.5 text-[12px] text-[#bdb5a2] focus:border-brick-red-700 focus:outline-none"
                   />
                 </div>
