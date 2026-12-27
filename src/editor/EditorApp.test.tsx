@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { Film } from '@/lib/schema';
+import Details from '@/content/components/Details';
+import type { Artifact, Film } from '@/lib/schema';
 import { fetchFilmByFilename, fetchFilmCatalog, submitFilmEdit } from './api';
 import EditorApp, {
   extractStartParam,
@@ -660,6 +661,330 @@ describe('EditorApp', () => {
     await waitFor(() => {
       expect(mockFetch).toHaveBeenCalledWith('https://example.com/index.json');
     });
+  });
+
+  it('displays existing videos and links when loading a film from the catalog', async () => {
+    const filmWithVideosAndLinks: Film = {
+      title: 'My Film',
+      youtubeLink: 'https://youtu.be/dQw4w9WgXcQ',
+      defaultTimelineTags: ['rainbow'],
+      artifacts: [
+        {
+          id: 'rainbow-motif',
+          title: 'Rainbow Color Palette',
+          description: 'A recurring rainbow motif.',
+          tags: ['rainbow'],
+          timestamps: [{ time: 142, endTime: 158, label: 'Opening scene' }],
+          videos: [
+            {
+              youtubeLink:
+                'https://youtu.be/sIFGC8L_MX0?si=JKGFgg5rxlUpyGtj&t=954',
+              duration: 115,
+              type: 'interview',
+            },
+          ],
+          links: [
+            {
+              url: 'https://variety.com/example',
+              title: 'Variety: The Visual Language of the Film',
+              type: 'press',
+            },
+          ],
+        },
+      ],
+    };
+
+    const mockFetch = vi.fn(async (url: string | URL | Request) => {
+      const urlStr = String(url);
+      if (urlStr.endsWith('/index.json')) {
+        return {
+          ok: true,
+          json: async () => ({ dQw4w9WgXcQ: 'my-film.json5' }),
+        } as Response;
+      }
+      return {
+        ok: true,
+        text: async () => JSON.stringify(filmWithVideosAndLinks),
+      } as Response;
+    }) as unknown as typeof fetch;
+
+    render(
+      <EditorApp
+        dataBaseUrl="https://example.com"
+        submitApiUrl=""
+        turnstileSiteKey=""
+        fetchImpl={mockFetch}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('option', { name: /my-film/ }),
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText('Load existing film'), {
+      target: { value: 'my-film.json5' },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue('My Film')).toBeInTheDocument();
+    });
+
+    expect(screen.getByText('Videos (1)')).toBeInTheDocument();
+    expect(screen.getByLabelText('Video 1 YouTube link')).toHaveValue(
+      'https://youtu.be/sIFGC8L_MX0?si=JKGFgg5rxlUpyGtj&t=954',
+    );
+    expect(screen.getByLabelText('Video 1 duration (seconds)')).toHaveValue(
+      115,
+    );
+    expect(screen.getByLabelText('Video 1 type')).toHaveValue('interview');
+
+    expect(screen.getByText('Links (1)')).toBeInTheDocument();
+    expect(screen.getByLabelText('Link 1 URL')).toHaveValue(
+      'https://variety.com/example',
+    );
+    expect(screen.getByLabelText('Link 1 title')).toHaveValue(
+      'Variety: The Visual Language of the Film',
+    );
+    expect(screen.getByLabelText('Link 1 type')).toHaveValue('press');
+
+    expect(
+      screen
+        .getByTitle('Rainbow Color Palette (interview)')
+        .getAttribute('src'),
+    ).toContain('youtube.com/embed/sIFGC8L_MX0?start=954&end=1069');
+  });
+
+  it('allows adding, editing, and removing artifact videos and serializes them to JSON5', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({}),
+    }) as unknown as typeof fetch;
+
+    render(
+      <EditorApp
+        initialFilm={sampleFilm}
+        initialSlug="spirited-away"
+        dataBaseUrl="https://example.com"
+        submitApiUrl=""
+        turnstileSiteKey=""
+        fetchImpl={mockFetch}
+      />,
+    );
+
+    expect(screen.getByText('Videos (0)')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add video' })).toBeDisabled();
+
+    // Add a new video
+    fireEvent.change(screen.getByLabelText('New video YouTube link'), {
+      target: { value: 'https://youtu.be/dQw4w9WgXcQ?t=30' },
+    });
+    fireEvent.change(screen.getByLabelText('New video duration (seconds)'), {
+      target: { value: '45' },
+    });
+    fireEvent.change(screen.getByLabelText('New video type'), {
+      target: { value: 'bts' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add video' }));
+
+    expect(screen.getByText('Videos (1)')).toBeInTheDocument();
+    expect(screen.getByLabelText('Video 1 YouTube link')).toHaveValue(
+      'https://youtu.be/dQw4w9WgXcQ?t=30',
+    );
+    expect(screen.getByLabelText('Video 1 duration (seconds)')).toHaveValue(45);
+    expect(screen.getByLabelText('Video 1 type')).toHaveValue('bts');
+    expect(
+      screen.getByTitle('Bathhouse Architecture (bts)').getAttribute('src'),
+    ).toContain('youtube.com/embed/dQw4w9WgXcQ?start=30&end=75');
+
+    // Edit the existing video's URL, duration, and type
+    fireEvent.change(screen.getByLabelText('Video 1 YouTube link'), {
+      target: { value: 'https://youtu.be/ByXuk9QqQkk' },
+    });
+    fireEvent.change(screen.getByLabelText('Video 1 duration (seconds)'), {
+      target: { value: '90' },
+    });
+    fireEvent.change(screen.getByLabelText('Video 1 type'), {
+      target: { value: 'featurette' },
+    });
+
+    expect(
+      screen
+        .getByTitle('Bathhouse Architecture (featurette)')
+        .getAttribute('src'),
+    ).toContain('youtube.com/embed/ByXuk9QqQkk?end=90');
+
+    // Verify JSON5 preview reflects edits and remains valid
+    expect(screen.getByTestId('validation-badge')).toHaveTextContent(
+      'Valid — Ready',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Preview JSON5' }));
+    expect(
+      screen.getByText(/youtubeLink: 'https:\/\/youtu\.be\/ByXuk9QqQkk'/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/duration: 90/)).toBeInTheDocument();
+    expect(screen.getByText(/type: 'featurette'/)).toBeInTheDocument();
+
+    // Clear duration and remove the video
+    fireEvent.change(screen.getByLabelText('Video 1 duration (seconds)'), {
+      target: { value: '' },
+    });
+    expect(screen.queryByText(/duration:/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove video' }));
+    expect(screen.getByText('Videos (0)')).toBeInTheDocument();
+    expect(
+      screen.queryByLabelText('Video 1 YouTube link'),
+    ).not.toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(mockFetch).toHaveBeenCalledWith('https://example.com/index.json');
+    });
+  });
+
+  it('allows adding, editing, and removing artifact links and serializes them to JSON5', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({}),
+    }) as unknown as typeof fetch;
+
+    render(
+      <EditorApp
+        initialFilm={sampleFilm}
+        initialSlug="spirited-away"
+        dataBaseUrl="https://example.com"
+        submitApiUrl=""
+        turnstileSiteKey=""
+        fetchImpl={mockFetch}
+      />,
+    );
+
+    expect(screen.getByText('Links (1)')).toBeInTheDocument();
+    expect(screen.getByLabelText('Link 1 URL')).toHaveValue(
+      'https://www.bfi.org.uk/example',
+    );
+    expect(screen.getByLabelText('Link 1 title')).toHaveValue('BFI Analysis');
+    expect(screen.getByLabelText('Link 1 type')).toHaveValue('article');
+
+    // Edit existing link
+    fireEvent.change(screen.getByLabelText('Link 1 title'), {
+      target: { value: 'BFI Deep Dive' },
+    });
+    fireEvent.change(screen.getByLabelText('Link 1 type'), {
+      target: { value: 'press' },
+    });
+
+    // Add a second link using Enter key
+    fireEvent.change(screen.getByLabelText('New link URL'), {
+      target: { value: 'https://www.criterion.com/example' },
+    });
+    fireEvent.change(screen.getByLabelText('New link title'), {
+      target: { value: 'Criterion Essay' },
+    });
+    fireEvent.change(screen.getByLabelText('New link type'), {
+      target: { value: 'article' },
+    });
+    fireEvent.keyDown(screen.getByLabelText('New link title'), {
+      key: 'Enter',
+    });
+
+    expect(screen.getByText('Links (2)')).toBeInTheDocument();
+    expect(screen.getByLabelText('Link 2 URL')).toHaveValue(
+      'https://www.criterion.com/example',
+    );
+    expect(screen.getByLabelText('Link 2 title')).toHaveValue(
+      'Criterion Essay',
+    );
+    expect(screen.getByLabelText('Link 2 type')).toHaveValue('article');
+
+    expect(screen.getByTestId('validation-badge')).toHaveTextContent(
+      'Valid — Ready',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Preview JSON5' }));
+    expect(screen.getByText(/title: 'BFI Deep Dive'/)).toBeInTheDocument();
+    expect(screen.getByText(/title: 'Criterion Essay'/)).toBeInTheDocument();
+
+    // Remove the first link
+    const removeButtons = screen.getAllByRole('button', {
+      name: 'Remove link',
+    });
+    fireEvent.click(removeButtons[0]);
+
+    expect(screen.getByText('Links (1)')).toBeInTheDocument();
+    expect(screen.getByLabelText('Link 1 title')).toHaveValue(
+      'Criterion Essay',
+    );
+
+    await waitFor(() => {
+      expect(mockFetch).toHaveBeenCalledWith('https://example.com/index.json');
+    });
+  });
+
+  it('syncs Details edit-mode videos and links when artifact prop updates without remounting', () => {
+    const firstArtifact: Artifact = {
+      id: 'first',
+      title: 'First Artifact',
+      description: 'First desc',
+      tags: ['motif'],
+      timestamps: [],
+      videos: [],
+      links: [],
+    };
+
+    const secondArtifact: Artifact = {
+      id: 'second',
+      title: 'Second Artifact',
+      description: 'Second desc',
+      tags: ['color'],
+      timestamps: [],
+      videos: [
+        {
+          youtubeLink: 'https://youtu.be/dQw4w9WgXcQ?t=10',
+          duration: 60,
+          type: 'interview',
+        },
+      ],
+      links: [
+        {
+          url: 'https://variety.com/example',
+          title: 'Variety Review',
+          type: 'press',
+        },
+      ],
+    };
+
+    const { rerender } = render(
+      <Details
+        inline
+        editable
+        artifact={firstArtifact}
+        title={firstArtifact.title}
+        description={firstArtifact.description ?? ''}
+        tags={firstArtifact.tags}
+      />,
+    );
+
+    expect(screen.getByText('Videos (0)')).toBeInTheDocument();
+    expect(screen.getByText('Links (0)')).toBeInTheDocument();
+
+    rerender(
+      <Details
+        inline
+        editable
+        artifact={secondArtifact}
+        title={secondArtifact.title}
+        description={secondArtifact.description ?? ''}
+        tags={secondArtifact.tags}
+      />,
+    );
+
+    expect(screen.getByText('Videos (1)')).toBeInTheDocument();
+    expect(screen.getByLabelText('Video 1 YouTube link')).toHaveValue(
+      'https://youtu.be/dQw4w9WgXcQ?t=10',
+    );
+    expect(screen.getByText('Links (1)')).toBeInTheDocument();
+    expect(screen.getByLabelText('Link 1 title')).toHaveValue('Variety Review');
   });
 });
 
