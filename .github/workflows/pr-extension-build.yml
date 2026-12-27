@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
@@ -45,11 +45,7 @@ jobs:
           {
             echo "## Chrome Extension Build"
             echo ""
-            if [ -n "$ARTIFACT_URL" ]; then
-              echo "Download the built extension artifact: [\`${ARTIFACT_NAME}\`](${ARTIFACT_URL})"
-            else
-              echo "Download the \`${ARTIFACT_NAME}\` artifact from the **Artifacts** section of this workflow run."
-            fi
+            echo "Download the built extension artifact: [\`${ARTIFACT_NAME}\`](${ARTIFACT_URL})"
             echo ""
             echo "### Load unpacked in Chrome"
             echo "1. Download and unzip \`${ARTIFACT_NAME}.zip\` to a local folder."
