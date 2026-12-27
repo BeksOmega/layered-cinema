@@ -1,9 +1,23 @@
 import { defineConfig, type Plugin } from 'vite'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { crx } from '@crxjs/vite-plugin'
+import { type ManifestV3Export, crx } from '@crxjs/vite-plugin'
 import manifest from './manifest.json'
 import path from 'path'
+
+export function createManifest(command: 'build' | 'serve'): ManifestV3Export {
+  if (command === 'serve') {
+    return {
+      ...manifest,
+      permissions: ['tabs'],
+      background: {
+        service_worker: 'src/background/index.ts',
+        type: 'module',
+      },
+    }
+  }
+  return manifest
+}
 
 // When a .tsx file changes, invalidate all CSS modules so Tailwind rescans
 // content files and generates any new utility classes. This is the programmatic
@@ -26,12 +40,12 @@ function tailwindContentHmr(): Plugin {
 
 const isStorybook = process.env.STORYBOOK === 'true'
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   plugins: [
     tailwindContentHmr(),
     tailwindcss(),
     react(),
-    ...(isStorybook ? [] : [crx({ manifest })]),
+    ...(isStorybook ? [] : [crx({ manifest: createManifest(command) })]),
   ],
   server: {
     headers: {
@@ -43,4 +57,4 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
-})
+}))
