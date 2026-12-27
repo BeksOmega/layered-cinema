@@ -1,6 +1,7 @@
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { getFilmData } from '@/lib/filmIndex';
 import type { Artifact, Film } from '@/lib/schema';
+import { formatTime } from '@/lib/time';
 import CinemaModeToggle from './CinemaModeToggle';
 import Details from './components/Details';
 
@@ -15,15 +16,6 @@ export function defaultArtifactsFor(film: Film): Artifact[] {
     }
   }
   return result;
-}
-
-export function formatTime(seconds: number): string {
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = Math.floor(seconds % 60);
-  if (h > 0)
-    return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-  return `${m}:${String(s).padStart(2, '0')}`;
 }
 
 export function parseTimeToSeconds(time: string): number {
