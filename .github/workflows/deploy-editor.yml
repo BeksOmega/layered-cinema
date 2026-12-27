@@ -1,0 +1,61 @@
+name: Deploy visual editor to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'editor.html'
+      - 'vite.editor.config.ts'
+      - 'src/editor/**'
+      - 'src/components/**'
+      - 'src/content/components/Details.tsx'
+      - 'src/content/components/YouTubeEmbed.tsx'
+      - 'src/content/index.css'
+      - 'src/lib/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/deploy-editor.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gh-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy-editor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build static visual editor
+        env:
+          VITE_EDITOR_BASE_PATH: /layered-cinema/editor/
+          VITE_SUBMIT_API_URL: ${{ vars.WIKI_SUBMIT_API_URL }}
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.WIKI_TURNSTILE_SITE_KEY }}
+        run: pnpm build:editor
+
+      - name: Rename editor.html to index.html for GitHub Pages directory index
+        run: mv dist-editor/editor.html dist-editor/index.html
+
+      - name: Deploy editor to gh-pages/editor
+        uses: JamesIves/github-pages-deploy-action@v4
+        with:
+          branch: gh-pages
+          folder: dist-editor
+          target-folder: editor
+          clean: true
+          force: false

@@ -1,0 +1,92 @@
+name: Auto-merge Wiki Data PR
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: auto-merge-data-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  auto-merge:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      vars.WIKI_BOT_LOGIN != '' &&
+      github.event.pull_request.user.login == vars.WIKI_BOT_LOGIN
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR head
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Fetch PR changed files and diff stats
+        id: pr-files
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: context.issue.number,
+              per_page: 100,
+            });
+            const summary = files.map((f) => ({
+              filename: f.filename,
+              additions: f.additions,
+              deletions: f.deletions,
+            }));
+            core.setOutput('files_json', JSON.stringify(summary));
+
+      - name: Validate film schema (pnpm validate)
+        run: pnpm validate
+
+      - name: Run data path, diff-size, and URL/domain safety checks
+        env:
+          CHANGED_FILES_JSON: ${{ steps.pr-files.outputs.files_json }}
+          MAX_DIFF_LINES: ${{ vars.WIKI_MAX_DIFF_LINES || '500' }}
+          MAX_CHANGED_FILES: '1'
+        run: pnpm check:data-pr
+
+      - name: Mint GitHub App token (optional, triggers deploy-data.yml on merge)
+        id: app-token
+        if: secrets.WIKI_APP_ID != '' && secrets.WIKI_APP_PRIVATE_KEY != ''
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ secrets.WIKI_APP_ID }}
+          private-key: ${{ secrets.WIKI_APP_PRIVATE_KEY }}
+
+      - name: Squash and merge valid data PR
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
+          script: |
+            const prNumber = context.issue.number;
+            const headSha = context.payload.pull_request.head.sha;
+
+            await github.rest.pulls.merge({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: prNumber,
+              sha: headSha,
+              merge_method: 'squash',
+            });
+
+            core.notice(`Auto-merged wiki data PR #${prNumber} via squash.`);

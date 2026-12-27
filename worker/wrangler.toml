@@ -1,0 +1,23 @@
+name = "layered-cinema-wiki-worker"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+
+[vars]
+GITHUB_OWNER = "BeksOmega"
+GITHUB_REPO = "layered-cinema"
+GITHUB_BASE_BRANCH = "main"
+ALLOWED_ORIGIN = "https://beksomega.github.io"
+RATE_LIMIT_MAX = "10"
+RATE_LIMIT_WINDOW_SECONDS = "3600"
+
+# Optional: bind a Cloudflare KV namespace for distributed per-IP rate limiting.
+# Without KV, the worker falls back to isolate-local in-memory rate limiting.
+# [[kv_namespaces]]
+# binding = "RATE_LIMIT_KV"
+# id = "your-kv-namespace-id"
+
+# Configure these secrets via `wrangler secret put <NAME>`:
+# - TURNSTILE_SECRET_KEY
+# - GITHUB_APP_ID
+# - GITHUB_APP_PRIVATE_KEY
+# - GITHUB_INSTALLATION_ID
