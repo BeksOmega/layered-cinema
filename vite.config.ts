@@ -34,8 +34,12 @@ export default defineConfig({
     ...(isStorybook ? [] : [crx({ manifest })]),
   ],
   server: {
-    headers: {
-      'Access-Control-Allow-Origin': '*',
+    cors: {
+      origin: [
+        /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/,
+        /^chrome-extension:\/\//,
+        /^https:\/\/www\.youtube\.com$/,
+      ],
     },
   },
   resolve: {
