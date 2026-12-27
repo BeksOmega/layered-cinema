@@ -128,6 +128,9 @@ const labelClass =
 const cardClass =
   'rounded-[2px] border border-[#222018] bg-[#0d0b09] p-4 shadow-[0_4px_24px_rgba(0,0,0,0.45)]';
 
+const outlineButtonClass =
+  'h-auto rounded-[2px] border-[#2a2418] bg-transparent text-[11px] text-[#bdb5a2] hover:border-brick-red-800 hover:bg-[rgba(214,16,69,0.08)] hover:text-brick-red-400';
+
 export default function EditorApp({
   initialFilm,
   initialSlug,
@@ -163,6 +166,7 @@ export default function EditorApp({
   const [importText, setImportText] = useState('');
   const [importError, setImportError] = useState<string | null>(null);
   const [copiedJson, setCopiedJson] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
 
   const [summary, setSummary] = useState('');
   const [turnstileToken, setTurnstileToken] = useState('');
@@ -223,13 +227,7 @@ export default function EditorApp({
     [film, slug],
   );
 
-  const json5Output = useMemo(() => {
-    try {
-      return serializeFilmJson5(film);
-    } catch {
-      return JSON5.stringify(film, null, 2);
-    }
-  }, [film]);
+  const json5Output = useMemo(() => serializeFilmJson5(film), [film]);
 
   const timelineEvents: EditorTimelineEvent[] = useMemo(() => {
     if (!selectedArtifact) return [];
@@ -282,6 +280,7 @@ export default function EditorApp({
     setDefaultTagInput('');
     setDefaultTagError('');
     setSummary('');
+    setCopyError(null);
     setSubmitResult(null);
     setSubmitError(null);
   }
@@ -448,7 +447,9 @@ export default function EditorApp({
       return { ...prev, artifacts: next };
     });
     setSelectedArtifactIndex((prevIdx) =>
-      Math.max(0, Math.min(prevIdx, film.artifacts.length - 2)),
+      index < prevIdx
+        ? prevIdx - 1
+        : Math.max(0, Math.min(prevIdx, film.artifacts.length - 2)),
     );
     setArtifactSwitchNonce((n) => n + 1);
   }
@@ -491,13 +492,14 @@ export default function EditorApp({
   }
 
   async function handleCopyJson5() {
+    setCopyError(null);
     try {
       await navigator.clipboard.writeText(json5Output);
       setCopiedJson(true);
       setTimeout(() => setCopiedJson(false), 1800);
     } catch {
-      // Fallback: open preview panel
-      setShowJsonPreview(true);
+      setCopiedJson(false);
+      setCopyError('Copy failed. Select the text below and copy it manually.');
     }
   }
 
@@ -597,7 +599,7 @@ export default function EditorApp({
               type="button"
               variant="outline"
               onClick={handleNewFilm}
-              className="h-auto rounded-[2px] border-[#2a2418] bg-transparent px-3 py-1.5 text-[11px] text-[#bdb5a2] hover:border-brick-red-800 hover:bg-[rgba(214,16,69,0.08)] hover:text-brick-red-400"
+              className={cn(outlineButtonClass, 'px-3 py-1.5')}
             >
               + New Film
             </Button>
@@ -606,7 +608,7 @@ export default function EditorApp({
               type="button"
               variant="outline"
               onClick={() => setShowImportPanel((v) => !v)}
-              className="h-auto rounded-[2px] border-[#2a2418] bg-transparent px-3 py-1.5 text-[11px] text-[#bdb5a2] hover:border-brick-red-800 hover:bg-[rgba(214,16,69,0.08)] hover:text-brick-red-400"
+              className={cn(outlineButtonClass, 'px-3 py-1.5')}
             >
               Import JSON5
             </Button>
@@ -614,8 +616,11 @@ export default function EditorApp({
             <Button
               type="button"
               variant="outline"
-              onClick={() => setShowJsonPreview((v) => !v)}
-              className="h-auto rounded-[2px] border-[#2a2418] bg-transparent px-3 py-1.5 text-[11px] text-[#bdb5a2] hover:border-brick-red-800 hover:bg-[rgba(214,16,69,0.08)] hover:text-brick-red-400"
+              onClick={() => {
+                setShowJsonPreview((v) => !v);
+                setCopyError(null);
+              }}
+              className={cn(outlineButtonClass, 'px-3 py-1.5')}
             >
               {showJsonPreview ? 'Hide JSON5' : 'Preview JSON5'}
             </Button>
@@ -688,14 +693,19 @@ export default function EditorApp({
               <span className={labelClass}>
                 Generated File: data/{slug || 'film'}.json5
               </span>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {copyError && (
+                  <span role="alert" className="text-[11px] text-brick-red-400">
+                    {copyError}
+                  </span>
+                )}
                 <Button
                   type="button"
                   variant="outline"
                   onClick={() => {
                     void handleCopyJson5();
                   }}
-                  className="h-auto rounded-[2px] border-[#2a2418] bg-transparent px-3 py-1 text-[11px] text-[#bdb5a2] hover:border-brick-red-800"
+                  className={cn(outlineButtonClass, 'px-3 py-1')}
                 >
                   {copiedJson ? 'Copied!' : 'Copy JSON5'}
                 </Button>
@@ -703,7 +713,7 @@ export default function EditorApp({
                   type="button"
                   variant="outline"
                   onClick={handleDownloadJson5}
-                  className="h-auto rounded-[2px] border-[#2a2418] bg-transparent px-3 py-1 text-[11px] text-[#bdb5a2] hover:border-brick-red-800"
+                  className={cn(outlineButtonClass, 'px-3 py-1')}
                 >
                   Download .json5
                 </Button>
@@ -908,7 +918,7 @@ export default function EditorApp({
                     variant="outline"
                     disabled={!selectedArtifact}
                     onClick={handleAddTimestampAtPlayhead}
-                    className="h-auto rounded-[2px] border-[#2a2418] bg-transparent px-3 py-1 text-[11px] text-[#bdb5a2] hover:border-brick-red-800 hover:text-brick-red-400"
+                    className={cn(outlineButtonClass, 'px-3 py-1')}
                   >
                     + Add Timestamp at {formatTime(currentTime)}
                   </Button>
@@ -1051,7 +1061,7 @@ export default function EditorApp({
                   type="button"
                   variant="outline"
                   onClick={handleAddArtifact}
-                  className="h-auto rounded-[2px] border-[#2a2418] bg-transparent px-2.5 py-1 text-[11px] text-[#bdb5a2] hover:border-brick-red-800 hover:text-brick-red-400"
+                  className={cn(outlineButtonClass, 'px-2.5 py-1')}
                 >
                   + Add Artifact
                 </Button>
@@ -1126,7 +1136,10 @@ export default function EditorApp({
                         }));
                       }
                     }}
-                    className="h-auto rounded-[2px] border-[#2a2418] bg-transparent px-2.5 py-2 text-[11px] text-[#8d8472] hover:border-brick-red-800 hover:text-brick-red-400"
+                    className={cn(
+                      outlineButtonClass,
+                      'px-2.5 py-2 text-[#8d8472]',
+                    )}
                   >
                     From Title
                   </Button>
@@ -1253,7 +1266,7 @@ export default function EditorApp({
                     type="button"
                     variant="outline"
                     onClick={handleDownloadJson5}
-                    className="rounded-[2px] border-[#2a2418] bg-transparent px-3 py-2 text-[12px] text-[#bdb5a2] hover:border-brick-red-800"
+                    className={cn(outlineButtonClass, 'px-3 py-2 text-[12px]')}
                   >
                     Download .json5
                   </Button>

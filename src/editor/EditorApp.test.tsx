@@ -432,6 +432,86 @@ describe('EditorApp', () => {
       expect(mockFetch).toHaveBeenCalledWith('https://example.com/index.json');
     });
   });
+
+  it('keeps the selected artifact selected when deleting an earlier artifact', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({}),
+    }) as unknown as typeof fetch;
+
+    const multiArtifactFilm: Film = {
+      ...sampleFilm,
+      artifacts: [
+        { ...sampleFilm.artifacts[0], id: 'artifact-1', title: 'Art 1' },
+        { ...sampleFilm.artifacts[0], id: 'artifact-2', title: 'Art 2' },
+        { ...sampleFilm.artifacts[0], id: 'artifact-3', title: 'Art 3' },
+      ],
+    };
+
+    render(
+      <EditorApp
+        initialFilm={multiArtifactFilm}
+        initialSlug="spirited-away"
+        dataBaseUrl="https://example.com"
+        submitApiUrl=""
+        turnstileSiteKey=""
+        fetchImpl={mockFetch}
+      />,
+    );
+
+    // Select Art 2 (index 1), then delete Art 1 (index 0)
+    fireEvent.click(screen.getByRole('button', { name: 'Art 2' }));
+    expect(screen.getByLabelText(/Artifact ID/)).toHaveValue('artifact-2');
+
+    fireEvent.click(screen.getByLabelText('Delete artifact Art 1'));
+    expect(screen.getByLabelText(/Artifact ID/)).toHaveValue('artifact-2');
+
+    await waitFor(() => {
+      expect(mockFetch).toHaveBeenCalledWith('https://example.com/index.json');
+    });
+  });
+
+  it('shows an error message next to Copy JSON5 when clipboard copy fails', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({}),
+    }) as unknown as typeof fetch;
+
+    const originalClipboard = navigator.clipboard;
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: vi.fn().mockRejectedValue(new Error('Permission denied')),
+      },
+      configurable: true,
+    });
+
+    try {
+      render(
+        <EditorApp
+          initialFilm={sampleFilm}
+          initialSlug="spirited-away"
+          dataBaseUrl="https://example.com"
+          submitApiUrl=""
+          turnstileSiteKey=""
+          fetchImpl={mockFetch}
+        />,
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'Preview JSON5' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Copy JSON5' }));
+
+      await waitFor(() => {
+        expect(screen.getByRole('alert')).toHaveTextContent(
+          'Copy failed. Select the text below and copy it manually.',
+        );
+      });
+    } finally {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: originalClipboard,
+        configurable: true,
+      });
+    }
+  });
 });
 
 describe('editor api catalog validation', () => {
