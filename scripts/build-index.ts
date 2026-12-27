@@ -46,3 +46,8 @@ writeFileSync(join(DATA_DIR, 'index.json'), JSON.stringify(index, null, 2) + '\n
 
 const count = Object.keys(index).length
 console.log(`Wrote index.json — ${count} film${count === 1 ? '' : 's'}${skipped ? `, ${skipped} skipped` : ''}`)
+
+if (skipped > 0) {
+  console.error(`Failed to build index: ${skipped} invalid film file${skipped === 1 ? '' : 's'}`)
+  process.exit(1)
+}
