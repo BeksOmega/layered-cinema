@@ -608,6 +608,59 @@ describe('EditorApp', () => {
       expect(mockFetch).toHaveBeenCalledWith('https://example.com/index.json');
     });
   });
+
+  it('keeps the Details media carousel visible when removing the currently viewed last video', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({}),
+    }) as unknown as typeof fetch;
+
+    const filmWithTwoVideos: Film = {
+      ...sampleFilm,
+      artifacts: [
+        {
+          ...sampleFilm.artifacts[0],
+          videos: [
+            { youtubeLink: 'https://youtu.be/aaaaaaaaaaa', type: 'bts' },
+            { youtubeLink: 'https://youtu.be/bbbbbbbbbbb', type: 'interview' },
+          ],
+        },
+      ],
+    };
+
+    render(
+      <EditorApp
+        initialFilm={filmWithTwoVideos}
+        initialSlug="spirited-away"
+        dataBaseUrl="https://example.com"
+        submitApiUrl=""
+        turnstileSiteKey=""
+        fetchImpl={mockFetch}
+      />,
+    );
+
+    // Navigate to the second video in the Details carousel
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(
+      screen
+        .getByTitle('Bathhouse Architecture (interview)')
+        .getAttribute('src'),
+    ).toContain('bbbbbbbbbbb');
+
+    // Remove the second video — carousel should clamp to index 0 and keep showing the first video
+    const removeButtons = screen.getAllByRole('button', {
+      name: 'Remove video',
+    });
+    fireEvent.click(removeButtons[1]);
+
+    expect(
+      screen.getByTitle('Bathhouse Architecture (bts)').getAttribute('src'),
+    ).toContain('aaaaaaaaaaa');
+
+    await waitFor(() => {
+      expect(mockFetch).toHaveBeenCalledWith('https://example.com/index.json');
+    });
+  });
 });
 
 describe('editor api catalog validation', () => {
