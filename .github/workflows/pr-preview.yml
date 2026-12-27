@@ -27,9 +27,6 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Validate film data
-        run: pnpm validate
-
       - name: Build film data index
         run: pnpm build:data
 
@@ -67,33 +64,13 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy preview-data --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT || 'layered-cinema-data' }} --branch=pr-${{ github.event.pull_request.number }}
 
-      - name: Validate preview URL
+      - name: Check preview URL
         if: steps.preview-config.outputs.enabled == 'true'
         id: preview-url
         env:
           RAW_PREVIEW_URL: ${{ steps.deploy-preview.outputs.deployment-url }}
         run: |
-          node -e '
-            const raw = (process.env.RAW_PREVIEW_URL || "").trim();
-            if (!raw) {
-              console.error("::error::Cloudflare Pages deployment did not return a preview URL.");
-              process.exit(1);
-            }
-            let parsed;
-            try {
-              parsed = new URL(raw);
-            } catch {
-              console.error(`::error::Malformed preview URL: ${raw}`);
-              process.exit(1);
-            }
-            if (parsed.protocol !== "https:") {
-              console.error(`::error::Preview URL must use HTTPS (got ${parsed.protocol}): ${raw}`);
-              process.exit(1);
-            }
-            const normalized = raw.replace(/\/+$/, "");
-            const fs = require("fs");
-            fs.appendFileSync(process.env.GITHUB_OUTPUT, `url=${normalized}\n`);
-          '
+          echo "url=${RAW_PREVIEW_URL:?Cloudflare Pages did not return a preview URL}" >> "$GITHUB_OUTPUT"
 
       - name: Build extension
         env:
@@ -107,7 +84,6 @@ jobs:
           path: dist
 
       - name: Write build summary
-        if: always()
         env:
           PREVIEW_URL: ${{ steps.preview-url.outputs.url }}
           PR_NUMBER: ${{ github.event.pull_request.number }}

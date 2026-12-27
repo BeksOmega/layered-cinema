@@ -68,4 +68,6 @@ Configure the following repository secrets (and optional variable) to enable PR 
 - `CLOUDFLARE_ACCOUNT_ID` (secret) — Cloudflare account ID
 - `CLOUDFLARE_PAGES_PROJECT` (optional variable, defaults to `layered-cinema-data`)
 
+The Pages project must already exist. Create it once with `npx wrangler pages project create layered-cinema-data --production-branch main`.
+
 Fork pull requests or repositories without these secrets gracefully skip preview deployment and build the extension against production data with a CI notice.

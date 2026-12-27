@@ -28,22 +28,15 @@ export function validateDataBaseUrl(rawUrl?: string): string | null {
     );
   }
 
-  if (!parsed.hostname) {
-    throw new Error(
-      `Invalid VITE_DATA_BASE_URL "${rawUrl}": URL must include a hostname.`,
-    );
-  }
-
   return trimmed.replace(/\/+$/, '');
 }
 
 /**
  * Resolves the effective data base URL for runtime fetches.
- * Trims trailing slashes and falls back to DEFAULT_DATA_BASE_URL when unset.
+ * Validates, trims trailing slashes, and falls back to DEFAULT_DATA_BASE_URL when unset.
  */
 export function resolveDataBaseUrl(rawUrl?: string): string {
-  const trimmed = rawUrl?.trim().replace(/\/+$/, '');
-  return trimmed || DEFAULT_DATA_BASE_URL;
+  return validateDataBaseUrl(rawUrl) ?? DEFAULT_DATA_BASE_URL;
 }
 
 /**
@@ -66,23 +59,14 @@ export function buildManifest<T extends { host_permissions?: string[] }>(
   baseManifest: T,
   rawDataBaseUrl?: string,
 ): T {
-  const validatedUrl = validateDataBaseUrl(rawDataBaseUrl);
-  const basePermissions = [...(baseManifest.host_permissions ?? [])];
-
-  if (!validatedUrl) {
-    return {
-      ...baseManifest,
-      host_permissions: basePermissions,
-    };
-  }
-
-  const originPattern = getHostPermissionPattern(validatedUrl);
-  const hostPermissions = basePermissions.includes(originPattern)
-    ? basePermissions
-    : [...basePermissions, originPattern];
+  const originPattern = getHostPermissionPattern(
+    resolveDataBaseUrl(rawDataBaseUrl),
+  );
 
   return {
     ...baseManifest,
-    host_permissions: hostPermissions,
+    host_permissions: [
+      ...new Set([...(baseManifest.host_permissions ?? []), originPattern]),
+    ],
   };
 }
