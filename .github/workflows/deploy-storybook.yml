@@ -9,7 +9,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: gh-pages
+  group: deploy-storybook
   cancel-in-progress: false
 
 jobs:
