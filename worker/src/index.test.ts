@@ -1,5 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { serializeFilmJson5 } from '../../src/lib/submissionSafety';
+import { bytesToBase64 } from './github';
 import { createWorkerHandler } from './index';
 import { resetMemoryRateLimitStore } from './rateLimit';
 import type { WorkerEnv } from './types';
@@ -73,12 +74,7 @@ beforeAll(async () => {
     ['sign', 'verify'],
   );
   const exported = await crypto.subtle.exportKey('pkcs8', keyPair.privateKey);
-  const bytes = new Uint8Array(exported);
-  let binary = '';
-  for (let i = 0; i < bytes.length; i++) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  const b64 = btoa(binary);
+  const b64 = bytesToBase64(new Uint8Array(exported));
   testPrivateKeyPem = `-----BEGIN PRIVATE KEY-----\n${b64}\n-----END PRIVATE KEY-----`;
 });
 
@@ -206,7 +202,9 @@ describe('Cloudflare Worker wiki submission endpoint', () => {
             { status: 200 },
           );
         }
-        if (url.includes('/contents/data/spirited-away.json5?ref=main')) {
+        if (
+          url.includes('/contents/data/spirited-away.json5?ref=base-sha-123')
+        ) {
           return new Response(JSON.stringify({ message: 'Not Found' }), {
             status: 404,
           });
@@ -289,7 +287,7 @@ describe('Cloudflare Worker wiki submission endpoint', () => {
           { status: 200 },
         );
       }
-      if (url.includes('/contents/data/spirited-away.json5?ref=main')) {
+      if (url.includes('/contents/data/spirited-away.json5?ref=base-sha-123')) {
         return new Response(
           JSON.stringify({ sha: 'existing-blob-sha', content: b64 }),
           { status: 200 },
@@ -309,5 +307,166 @@ describe('Cloudflare Worker wiki submission endpoint', () => {
     );
 
     expect(res.status).toBe(409);
+  });
+
+  it('neutralizes user-controlled summary and filmTitle in commit message, PR title, and PR body', async () => {
+    let commitPayload: { message?: string } = {};
+    let prPayload: { title?: string; body?: string } = {};
+
+    const mockFetch = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.includes('turnstile/v0/siteverify')) {
+          return new Response(JSON.stringify({ success: true }), {
+            status: 200,
+          });
+        }
+        if (url.includes('/access_tokens')) {
+          return new Response(JSON.stringify({ token: 'ghs_inst_token' }), {
+            status: 201,
+          });
+        }
+        if (url.endsWith('/git/ref/heads/main')) {
+          return new Response(
+            JSON.stringify({ object: { sha: 'base-sha-123' } }),
+            { status: 200 },
+          );
+        }
+        if (
+          url.includes('/contents/data/spirited-away.json5?ref=base-sha-123')
+        ) {
+          return new Response(JSON.stringify({ message: 'Not Found' }), {
+            status: 404,
+          });
+        }
+        if (url.endsWith('/git/refs') && init?.method === 'POST') {
+          return new Response(JSON.stringify({ ref: 'refs/heads/wiki/test' }), {
+            status: 201,
+          });
+        }
+        if (
+          url.endsWith('/contents/data/spirited-away.json5') &&
+          init?.method === 'PUT'
+        ) {
+          commitPayload = JSON.parse(String(init.body));
+          return new Response(JSON.stringify({ commit: { sha: 'c1' } }), {
+            status: 201,
+          });
+        }
+        if (url.endsWith('/pulls') && init?.method === 'POST') {
+          prPayload = JSON.parse(String(init.body));
+          return new Response(
+            JSON.stringify({
+              html_url: 'https://github.com/BeksOmega/layered-cinema/pull/43',
+              number: 43,
+            }),
+            { status: 201 },
+          );
+        }
+        return new Response(`Unexpected URL: ${url}`, { status: 500 });
+      },
+    );
+
+    const worker = createWorkerHandler({ fetchImpl: mockFetch });
+    const res = await worker.fetch(
+      makeSubmitRequest({
+        slug: 'spirited-away',
+        film: {
+          ...validFilm,
+          title: 'Spirited\nAway @admin Fixes #12',
+        },
+        summary: 'Hey @octocat\nFixes #12\n```',
+        turnstileToken: 'valid-token',
+      }),
+      makeEnv(),
+    );
+
+    expect(res.status).toBe(201);
+    expect(commitPayload.message).not.toContain('\n');
+    expect(commitPayload.message).toContain('@\u200badmin');
+    expect(commitPayload.message).toContain('#\u200b12');
+    expect(prPayload.title).not.toContain('\n');
+    expect(prPayload.title).toContain('@\u200badmin');
+    expect(prPayload.title).toContain('#\u200b12');
+    expect(prPayload.body).toContain(
+      '- **Film:** Spirited Away @\u200badmin Fixes #\u200b12',
+    );
+    expect(prPayload.body).toContain(
+      '### Contributor Summary\n\n    Hey @octocat\n    Fixes #12\n    ```',
+    );
+  });
+
+  it('rejects oversized Content-Length header with 413 before buffering body', async () => {
+    const worker = createWorkerHandler();
+    const res = await worker.fetch(
+      makeSubmitRequest(
+        { slug: 'spirited-away', film: validFilm, turnstileToken: 'tok' },
+        { 'Content-Length': String(200 * 1024) },
+      ),
+      makeEnv(),
+    );
+
+    expect(res.status).toBe(413);
+    expect(res.headers.get('Access-Control-Allow-Origin')).toBe(
+      'https://beksomega.github.io',
+    );
+  });
+
+  it('logs and masks internal GitHub errors with a fixed 502 response', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const mockFetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('turnstile/v0/siteverify')) {
+        return new Response(JSON.stringify({ success: true }), { status: 200 });
+      }
+      if (url.includes('/access_tokens')) {
+        return new Response('secret internal GitHub error details', {
+          status: 401,
+        });
+      }
+      return new Response('Unexpected', { status: 500 });
+    });
+
+    const worker = createWorkerHandler({ fetchImpl: mockFetch });
+    const res = await worker.fetch(
+      makeSubmitRequest({
+        slug: 'spirited-away',
+        film: validFilm,
+        turnstileToken: 'valid-token',
+      }),
+      makeEnv(),
+    );
+
+    expect(res.status).toBe(502);
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toBe('GitHub submission failed');
+    expect(errorSpy).toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+
+  it('returns JSON 500 with CORS headers when Turnstile or KV throws unexpectedly', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const mockFetch = vi
+      .fn()
+      .mockRejectedValue(new Error('network failure contacting siteverify'));
+
+    const worker = createWorkerHandler({ fetchImpl: mockFetch });
+    const res = await worker.fetch(
+      makeSubmitRequest({
+        slug: 'spirited-away',
+        film: validFilm,
+        turnstileToken: 'valid-token',
+      }),
+      makeEnv(),
+    );
+
+    expect(res.status).toBe(500);
+    expect(res.headers.get('Access-Control-Allow-Origin')).toBe(
+      'https://beksomega.github.io',
+    );
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toBe('Internal server error');
+    expect(errorSpy).toHaveBeenCalled();
+    errorSpy.mockRestore();
   });
 });

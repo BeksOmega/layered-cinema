@@ -57,11 +57,7 @@ function jsonResponse(
 }
 
 function getClientIp(request: Request): string {
-  const cfIp = request.headers.get('CF-Connecting-IP')?.trim();
-  if (cfIp) return cfIp;
-  const xff = request.headers.get('X-Forwarded-For')?.split(',')[0]?.trim();
-  if (xff) return xff;
-  return 'unknown';
+  return request.headers.get('CF-Connecting-IP')?.trim() || 'unknown';
 }
 
 export interface WorkerDeps {
@@ -95,184 +91,213 @@ export function createWorkerHandler(deps: WorkerDeps = {}) {
         return jsonResponse({ error: 'Not found' }, 404, corsHeaders);
       }
 
-      // Enforce Origin allowlist for browser submissions
-      if (
-        origin &&
-        !allowedOrigins.includes('*') &&
-        !allowedOrigins.includes(origin)
-      ) {
-        return jsonResponse({ error: 'Origin not allowed' }, 403, corsHeaders);
-      }
-
-      // Check Content-Length / raw body size
-      const rawText = await request.text();
-      const rawBytes = new TextEncoder().encode(rawText).length;
-      if (rawBytes > MAX_REQUEST_BODY_BYTES) {
-        return jsonResponse(
-          { error: `Request payload exceeds ${MAX_REQUEST_BODY_BYTES} bytes` },
-          413,
-          corsHeaders,
-        );
-      }
-
-      // IP rate limiting
-      const clientIp = getClientIp(request);
-      const maxRequests = Math.max(1, Number(env.RATE_LIMIT_MAX) || 10);
-      const windowSeconds = Math.max(
-        60,
-        Number(env.RATE_LIMIT_WINDOW_SECONDS) || 3600,
-      );
-      const rateLimit = await checkIpRateLimit(clientIp, {
-        maxRequests,
-        windowSeconds,
-        kv: env.RATE_LIMIT_KV,
-        nowMs: deps.nowMs?.(),
-      });
-
-      if (!rateLimit.allowed) {
-        return jsonResponse(
-          {
-            error: `Rate limit exceeded. Please try again in ${rateLimit.retryAfterSeconds} seconds.`,
-          },
-          429,
-          corsHeaders,
-          { 'Retry-After': String(rateLimit.retryAfterSeconds) },
-        );
-      }
-
-      // Parse JSON body
-      let body: SubmitRequestBody;
       try {
-        body = JSON.parse(rawText) as SubmitRequestBody;
-      } catch {
-        return jsonResponse(
-          { error: 'Invalid JSON request body' },
-          400,
-          corsHeaders,
-        );
-      }
-
-      if (!body || typeof body !== 'object') {
-        return jsonResponse(
-          { error: 'Request body must be a JSON object' },
-          400,
-          corsHeaders,
-        );
-      }
-
-      // Verify Cloudflare Turnstile token
-      if (!env.TURNSTILE_SECRET_KEY) {
-        return jsonResponse(
-          { error: 'Server misconfiguration: TURNSTILE_SECRET_KEY is not set' },
-          500,
-          corsHeaders,
-        );
-      }
-
-      const turnstileToken =
-        typeof body.turnstileToken === 'string' ? body.turnstileToken : '';
-      const turnstile = await verifyTurnstileToken(
-        turnstileToken,
-        env.TURNSTILE_SECRET_KEY,
-        clientIp === 'unknown' ? null : clientIp,
-        fetchImpl,
-      );
-
-      if (!turnstile.success) {
-        return jsonResponse(
-          {
-            error: 'Turnstile verification failed',
-            codes: turnstile.errorCodes,
-          },
-          403,
-          corsHeaders,
-        );
-      }
-
-      // Validate slug, FilmSchema, and URL/size safety rules
-      const slug = typeof body.slug === 'string' ? body.slug.trim() : '';
-      const validation = validateSubmissionSafety(body.film, slug);
-      if (!validation.valid || !validation.film) {
-        return jsonResponse(
-          {
-            error: 'Film validation failed',
-            issues: validation.issues,
-          },
-          400,
-          corsHeaders,
-        );
-      }
-
-      const summary =
-        typeof body.summary === 'string'
-          ? body.summary.trim().slice(0, MAX_SUMMARY_LENGTH)
-          : undefined;
-
-      // Authenticate GitHub App and open PR
-      if (
-        !env.GITHUB_APP_ID ||
-        !env.GITHUB_APP_PRIVATE_KEY ||
-        !env.GITHUB_INSTALLATION_ID
-      ) {
-        return jsonResponse(
-          {
-            error:
-              'Server misconfiguration: GitHub App credentials are not set',
-          },
-          500,
-          corsHeaders,
-        );
-      }
-
-      try {
-        const appJwt = await createGitHubAppJwt(
-          env.GITHUB_APP_ID,
-          env.GITHUB_APP_PRIVATE_KEY,
-        );
-        const installationToken = await getInstallationAccessToken(
-          appJwt,
-          env.GITHUB_INSTALLATION_ID,
-          fetchImpl,
-        );
-
-        const json5Content = serializeFilmJson5(validation.film);
-        const prResult = await createFilmPullRequest({
-          owner: env.GITHUB_OWNER || 'BeksOmega',
-          repo: env.GITHUB_REPO || 'layered-cinema',
-          baseBranch: env.GITHUB_BASE_BRANCH || 'main',
-          slug,
-          filmTitle: validation.film.title,
-          json5Content,
-          summary,
-          installationToken,
-          fetchImpl,
-        });
-
-        if (prResult.noOp) {
+        // Enforce Origin allowlist for browser submissions
+        if (
+          origin &&
+          !allowedOrigins.includes('*') &&
+          !allowedOrigins.includes(origin)
+        ) {
           return jsonResponse(
-            {
-              error: `No changes detected compared to existing ${prResult.path}`,
-              path: prResult.path,
-            },
-            409,
+            { error: 'Origin not allowed' },
+            403,
             corsHeaders,
           );
         }
 
+        // Check Content-Length / raw body size
+        if (
+          Number(request.headers.get('Content-Length')) > MAX_REQUEST_BODY_BYTES
+        ) {
+          return jsonResponse(
+            { error: 'Request payload too large' },
+            413,
+            corsHeaders,
+          );
+        }
+        const rawText = await request.text();
+        const rawBytes = new TextEncoder().encode(rawText).length;
+        if (rawBytes > MAX_REQUEST_BODY_BYTES) {
+          return jsonResponse(
+            {
+              error: `Request payload exceeds ${MAX_REQUEST_BODY_BYTES} bytes`,
+            },
+            413,
+            corsHeaders,
+          );
+        }
+
+        // IP rate limiting
+        const clientIp = getClientIp(request);
+        const maxRequests = Math.max(1, Number(env.RATE_LIMIT_MAX) || 10);
+        const windowSeconds = Math.max(
+          60,
+          Number(env.RATE_LIMIT_WINDOW_SECONDS) || 3600,
+        );
+        const rateLimit = await checkIpRateLimit(clientIp, {
+          maxRequests,
+          windowSeconds,
+          kv: env.RATE_LIMIT_KV,
+          nowMs: deps.nowMs?.(),
+        });
+
+        if (!rateLimit.allowed) {
+          return jsonResponse(
+            {
+              error: `Rate limit exceeded. Please try again in ${rateLimit.retryAfterSeconds} seconds.`,
+            },
+            429,
+            corsHeaders,
+            { 'Retry-After': String(rateLimit.retryAfterSeconds) },
+          );
+        }
+
+        // Parse JSON body
+        let body: SubmitRequestBody;
+        try {
+          body = JSON.parse(rawText) as SubmitRequestBody;
+        } catch {
+          return jsonResponse(
+            { error: 'Invalid JSON request body' },
+            400,
+            corsHeaders,
+          );
+        }
+
+        if (!body || typeof body !== 'object') {
+          return jsonResponse(
+            { error: 'Request body must be a JSON object' },
+            400,
+            corsHeaders,
+          );
+        }
+
+        // Verify Cloudflare Turnstile token
+        if (!env.TURNSTILE_SECRET_KEY) {
+          return jsonResponse(
+            {
+              error: 'Server misconfiguration: TURNSTILE_SECRET_KEY is not set',
+            },
+            500,
+            corsHeaders,
+          );
+        }
+
+        const turnstileToken =
+          typeof body.turnstileToken === 'string' ? body.turnstileToken : '';
+        const turnstile = await verifyTurnstileToken(
+          turnstileToken,
+          env.TURNSTILE_SECRET_KEY,
+          clientIp === 'unknown' ? null : clientIp,
+          fetchImpl,
+        );
+
+        if (!turnstile.success) {
+          return jsonResponse(
+            {
+              error: 'Turnstile verification failed',
+              codes: turnstile.errorCodes,
+            },
+            403,
+            corsHeaders,
+          );
+        }
+
+        // Validate slug, FilmSchema, and URL/size safety rules
+        const slug = typeof body.slug === 'string' ? body.slug.trim() : '';
+        const validation = validateSubmissionSafety(body.film, slug);
+        if (!validation.valid || !validation.film) {
+          return jsonResponse(
+            {
+              error: 'Film validation failed',
+              issues: validation.issues,
+            },
+            400,
+            corsHeaders,
+          );
+        }
+
+        const summary =
+          typeof body.summary === 'string'
+            ? body.summary.trim().slice(0, MAX_SUMMARY_LENGTH)
+            : undefined;
+
+        // Authenticate GitHub App and open PR
+        if (
+          !env.GITHUB_APP_ID ||
+          !env.GITHUB_APP_PRIVATE_KEY ||
+          !env.GITHUB_INSTALLATION_ID
+        ) {
+          return jsonResponse(
+            {
+              error:
+                'Server misconfiguration: GitHub App credentials are not set',
+            },
+            500,
+            corsHeaders,
+          );
+        }
+
+        try {
+          const appJwt = await createGitHubAppJwt(
+            env.GITHUB_APP_ID,
+            env.GITHUB_APP_PRIVATE_KEY,
+          );
+          const installationToken = await getInstallationAccessToken(
+            appJwt,
+            env.GITHUB_INSTALLATION_ID,
+            fetchImpl,
+          );
+
+          const json5Content = serializeFilmJson5(validation.film);
+          const prResult = await createFilmPullRequest({
+            owner: env.GITHUB_OWNER || 'BeksOmega',
+            repo: env.GITHUB_REPO || 'layered-cinema',
+            baseBranch: env.GITHUB_BASE_BRANCH || 'main',
+            slug,
+            filmTitle: validation.film.title,
+            json5Content,
+            summary,
+            installationToken,
+            fetchImpl,
+          });
+
+          if (prResult.noOp) {
+            return jsonResponse(
+              {
+                error: `No changes detected compared to existing ${prResult.path}`,
+                path: prResult.path,
+              },
+              409,
+              corsHeaders,
+            );
+          }
+
+          return jsonResponse(
+            {
+              prUrl: prResult.prUrl,
+              prNumber: prResult.prNumber,
+              branch: prResult.branch,
+              path: prResult.path,
+            },
+            201,
+            corsHeaders,
+          );
+        } catch (err) {
+          console.error(err);
+          return jsonResponse(
+            { error: 'GitHub submission failed' },
+            502,
+            corsHeaders,
+          );
+        }
+      } catch (err) {
+        console.error(err);
         return jsonResponse(
-          {
-            prUrl: prResult.prUrl,
-            prNumber: prResult.prNumber,
-            branch: prResult.branch,
-            path: prResult.path,
-          },
-          201,
+          { error: 'Internal server error' },
+          500,
           corsHeaders,
         );
-      } catch (err) {
-        const message =
-          err instanceof Error ? err.message : 'GitHub submission failed';
-        return jsonResponse({ error: message }, 502, corsHeaders);
       }
     },
   };

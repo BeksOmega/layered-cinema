@@ -2,19 +2,7 @@ import type { CreatePrResult } from './types';
 
 const GITHUB_API_BASE = 'https://api.github.com';
 
-function base64UrlEncode(bytes: Uint8Array): string {
-  let binary = '';
-  for (let i = 0; i < bytes.length; i++) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary)
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/g, '');
-}
-
-function base64EncodeUtf8(text: string): string {
-  const bytes = new TextEncoder().encode(text);
+export function bytesToBase64(bytes: Uint8Array): string {
   let binary = '';
   for (let i = 0; i < bytes.length; i++) {
     binary += String.fromCharCode(bytes[i]);
@@ -22,14 +10,28 @@ function base64EncodeUtf8(text: string): string {
   return btoa(binary);
 }
 
-function base64DecodeToUtf8(b64: string): string {
-  const cleaned = b64.replace(/\s+/g, '');
-  const binary = atob(cleaned);
+function base64ToBytes(b64: string): Uint8Array {
+  const binary = atob(b64.replace(/\s+/g, ''));
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) {
     bytes[i] = binary.charCodeAt(i);
   }
-  return new TextDecoder().decode(bytes);
+  return bytes;
+}
+
+function base64UrlEncode(bytes: Uint8Array): string {
+  return bytesToBase64(bytes)
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/g, '');
+}
+
+function base64EncodeUtf8(text: string): string {
+  return bytesToBase64(new TextEncoder().encode(text));
+}
+
+function base64DecodeToUtf8(b64: string): string {
+  return new TextDecoder().decode(base64ToBytes(b64));
 }
 
 function pemToBytes(pem: string): { bytes: Uint8Array; isPkcs1: boolean } {
@@ -37,14 +39,15 @@ function pemToBytes(pem: string): { bytes: Uint8Array; isPkcs1: boolean } {
   const isPkcs1 = normalized.includes('BEGIN RSA PRIVATE KEY');
   const b64 = normalized
     .replace(/-----BEGIN [A-Z ]+-----/g, '')
-    .replace(/-----END [A-Z ]+-----/g, '')
-    .replace(/\s+/g, '');
-  const binary = atob(b64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return { bytes, isPkcs1 };
+    .replace(/-----END [A-Z ]+-----/g, '');
+  return { bytes: base64ToBytes(b64), isPkcs1 };
+}
+
+function sanitizeTitleText(text: string): string {
+  return text
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/([@#])/g, '$1\u200b');
 }
 
 function encodeDerLength(len: number): Uint8Array {
@@ -217,10 +220,10 @@ export async function createFilmPullRequest(
     throw new Error('Base branch SHA missing from GitHub response');
   }
 
-  // 2. Check if file already exists on base branch
+  // 2. Check if file already exists at baseSha
   let existingSha: string | undefined;
   const existingRes = await githubFetch(
-    `${repoPrefix}/contents/${filePath}?ref=${encodeURIComponent(opts.baseBranch)}`,
+    `${repoPrefix}/contents/${filePath}?ref=${baseSha}`,
     opts.installationToken,
     { method: 'GET' },
     fetchImpl,
@@ -263,7 +266,8 @@ export async function createFilmPullRequest(
 
   // 4. Create or update data/<slug>.json5 on the new branch
   const actionVerb = existingSha ? 'Update' : 'Add';
-  const commitMessage = `data(${opts.slug}): ${actionVerb.toLowerCase()} ${opts.filmTitle}`;
+  const safeTitle = sanitizeTitleText(opts.filmTitle);
+  const commitMessage = `data(${opts.slug}): ${actionVerb.toLowerCase()} ${safeTitle}`;
   const putRes = await githubFetch(
     `${repoPrefix}/contents/${filePath}`,
     opts.installationToken,
@@ -283,15 +287,20 @@ export async function createFilmPullRequest(
   }
 
   // 5. Open pull request against baseBranch
-  const prTitle = `${actionVerb} film data: ${opts.filmTitle} (${opts.slug})`;
+  const prTitle = `${actionVerb} film data: ${safeTitle} (${opts.slug})`;
   const summaryLines = opts.summary
-    ? ['', '### Contributor Summary', opts.summary]
+    ? [
+        '',
+        '### Contributor Summary',
+        '',
+        opts.summary.replace(/\r\n?/g, '\n').replace(/^/gm, '    '),
+      ]
     : [];
   const prBody = [
     `Automated submission from the **Layered Cinema Visual Wiki Editor**.`,
     '',
     `- **File:** \`${filePath}\``,
-    `- **Film:** ${opts.filmTitle}`,
+    `- **Film:** ${safeTitle}`,
     ...summaryLines,
     '',
     'This PR touches only `data/*.json5` and is eligible for automatic validation and squash-merge.',
