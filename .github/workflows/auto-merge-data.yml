@@ -1,11 +1,12 @@
 name: Auto-merge Wiki Data PR
 
 on:
-  pull_request:
+  pull_request_target:
     branches: [main]
     types: [opened, synchronize, reopened]
 
 permissions:
+  actions: write
   contents: write
   pull-requests: write
 
@@ -21,7 +22,17 @@ jobs:
       github.event.pull_request.user.login == vars.WIKI_BOT_LOGIN
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout base branch (trusted checker and scripts)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+
+      - name: Overlay data/ from PR head commit
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$HEAD_SHA"
+          git checkout "$HEAD_SHA" -- data/
 
       - uses: pnpm/action-setup@v4
         with:
@@ -47,6 +58,7 @@ jobs:
             });
             const summary = files.map((f) => ({
               filename: f.filename,
+              status: f.status,
               additions: f.additions,
               deletions: f.deletions,
             }));
@@ -84,6 +96,8 @@ jobs:
 
       - name: Squash and merge valid data PR
         uses: actions/github-script@v7
+        env:
+          USE_APP_TOKEN: ${{ steps.app-token-config.outputs.enabled }}
         with:
           github-token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
           script: |
@@ -99,3 +113,13 @@ jobs:
             });
 
             core.notice(`Auto-merged wiki data PR #${prNumber} via squash.`);
+
+            if (process.env.USE_APP_TOKEN !== 'true') {
+              await github.rest.actions.createWorkflowDispatch({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                workflow_id: 'deploy-data.yml',
+                ref: 'main',
+              });
+              core.notice('Dispatched deploy-data.yml on main after GITHUB_TOKEN merge.');
+            }

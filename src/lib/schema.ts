@@ -3,8 +3,8 @@ import { z } from 'zod';
 export const SAFE_FILM_FILENAME_RE = /^[a-zA-Z0-9._-]+\.json5$/;
 
 const ALLOWED_URL_PROTOCOLS = new Set(['https:', 'http:']);
-const YOUTUBE_SHORT_HOST = 'youtu.be';
-const YOUTUBE_WATCH_HOSTS = new Set([
+export const YOUTUBE_SHORT_HOST = 'youtu.be';
+export const YOUTUBE_WATCH_HOSTS = new Set([
   'youtube.com',
   'www.youtube.com',
   'm.youtube.com',

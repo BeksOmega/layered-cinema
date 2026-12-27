@@ -82,6 +82,7 @@ describe('validateSafeUrl', () => {
     );
     expect(validateSafeUrl('https://[::1]/test')).toContain('Disallowed host');
     expect(validateSafeUrl('https://bit.ly/abc123')).toContain('shortener');
+    expect(validateSafeUrl('https://bit.ly./abc123')).toContain('shortener');
   });
 
   it('enforces YouTube hosts when requireYoutubeHost is true', () => {
@@ -168,26 +169,45 @@ describe('validateSubmissionSafety & serializeFilmJson5', () => {
 describe('checkChangedFilesAndDiff', () => {
   it('accepts valid data/*.json5 changes within limits', () => {
     const res = checkChangedFilesAndDiff([
-      { filename: 'data/the-matrix.json5', additions: 40, deletions: 5 },
+      {
+        filename: 'data/the-matrix.json5',
+        status: 'modified',
+        additions: 40,
+        deletions: 5,
+      },
     ]);
     expect(res.valid).toBe(true);
     expect(res.totalDiffLines).toBe(45);
   });
 
-  it('rejects non-data files, nested paths, and oversized diffs', () => {
+  it('rejects non-data files, nested paths, oversized diffs, and renames/deletions', () => {
     const res = checkChangedFilesAndDiff(
       [
         {
           filename: '.github/workflows/validate.yml',
+          status: 'modified',
           additions: 1,
           deletions: 0,
         },
-        { filename: 'data/sub/film.json5', additions: 10, deletions: 0 },
-        { filename: 'data/the-matrix.json5', additions: 600, deletions: 0 },
+        {
+          filename: 'data/sub/film.json5',
+          status: 'added',
+          additions: 10,
+          deletions: 0,
+        },
+        {
+          filename: 'data/the-matrix.json5',
+          status: 'renamed',
+          additions: 600,
+          deletions: 0,
+        },
       ],
       { maxDiffLines: 500, maxFiles: 2 },
     );
     expect(res.valid).toBe(false);
-    expect(res.issues.length).toBeGreaterThanOrEqual(4);
+    expect(res.issues.some((i) => i.includes('Disallowed file status'))).toBe(
+      true,
+    );
+    expect(res.issues.length).toBeGreaterThanOrEqual(5);
   });
 });
