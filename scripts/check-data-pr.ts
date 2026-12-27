@@ -1,102 +1,156 @@
-import { execSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import JSON5 from 'json5';
+import { extractYoutubeVideoId, type Film } from '../src/lib/schema';
 import {
   type ChangedFileStat,
   checkChangedFilesAndDiff,
+  DATA_FILE_PATH_RE,
   DEFAULT_MAX_CHANGED_FILES,
   DEFAULT_MAX_DIFF_LINES,
+  MAX_JSON5_BYTES,
   validateSubmissionSafety,
 } from '../src/lib/submissionSafety';
 
 const ROOT = process.cwd();
 const DATA_DIR = resolve(ROOT, 'data');
 
-function parseNumstat(output: string): ChangedFileStat[] {
-  const stats: ChangedFileStat[] = [];
-  for (const line of output.split('\n')) {
-    const trimmed = line.trim();
-    if (!trimmed) continue;
-    const [addRaw, delRaw, ...pathParts] = trimmed.split('\t');
-    const filename = pathParts.join('\t').trim();
-    if (!filename) continue;
-    // Binary files report '-' for additions/deletions; treat as over limit
-    const additions =
-      addRaw === '-' ? DEFAULT_MAX_DIFF_LINES + 1 : Number(addRaw) || 0;
-    const deletions =
-      delRaw === '-' ? DEFAULT_MAX_DIFF_LINES + 1 : Number(delRaw) || 0;
-    stats.push({ filename, additions, deletions });
-  }
-  return stats;
-}
-
-function getChangedFiles(): ChangedFileStat[] {
-  if (process.env.CHANGED_FILES_JSON) {
-    return JSON.parse(process.env.CHANGED_FILES_JSON) as ChangedFileStat[];
-  }
-  const baseRef = process.env.PR_BASE_SHA || process.env.GITHUB_BASE_REF;
-  if (baseRef) {
-    const diffTarget = process.env.PR_BASE_SHA ? baseRef : `origin/${baseRef}`;
-    const out = execSync(`git diff --numstat ${diffTarget}...HEAD`, {
-      encoding: 'utf-8',
-    });
-    return parseNumstat(out);
-  }
-  // Fallback for local runs (`pnpm check:data-pr --all`)
+function getLocalDataFiles(): string[] {
   if (!existsSync(DATA_DIR)) return [];
   return readdirSync(DATA_DIR)
     .filter((f) => f.endsWith('.json5'))
     .sort()
-    .map((f) => ({ filename: `data/${f}`, additions: 1, deletions: 0 }));
+    .map((f) => `data/${f}`);
+}
+
+function collectYoutubeVideoIds(files: string[]): Map<string, string[]> {
+  const videoIdToFiles = new Map<string, string[]>();
+  for (const filename of files) {
+    const fullPath = resolve(ROOT, filename);
+    if (!existsSync(fullPath)) continue;
+    try {
+      const raw = JSON5.parse(readFileSync(fullPath, 'utf-8')) as unknown;
+      if (
+        typeof raw === 'object' &&
+        raw !== null &&
+        'youtubeLink' in raw &&
+        typeof (raw as { youtubeLink?: unknown }).youtubeLink === 'string'
+      ) {
+        const videoId = extractYoutubeVideoId(
+          (raw as { youtubeLink: string }).youtubeLink,
+        );
+        if (videoId) {
+          const existing = videoIdToFiles.get(videoId) ?? [];
+          existing.push(filename);
+          videoIdToFiles.set(videoId, existing);
+        }
+      }
+    } catch {
+      // Malformed files are reported during validation
+    }
+  }
+  return videoIdToFiles;
+}
+
+function validateDataFile(filename: string, errors: string[]): Film | null {
+  const fullPath = resolve(ROOT, filename);
+  if (!existsSync(fullPath)) {
+    errors.push(
+      `${filename}: file was deleted or missing (deletions require manual review)`,
+    );
+    return null;
+  }
+
+  const rawBuffer = readFileSync(fullPath);
+  if (rawBuffer.byteLength > MAX_JSON5_BYTES) {
+    errors.push(
+      `${filename}: raw file size (${rawBuffer.byteLength} bytes) exceeds limit of ${MAX_JSON5_BYTES} bytes`,
+    );
+    return null;
+  }
+
+  let raw: unknown;
+  try {
+    raw = JSON5.parse(rawBuffer.toString('utf-8'));
+  } catch (err) {
+    errors.push(`${filename}: JSON5 parse error (${err})`);
+    return null;
+  }
+
+  const slug = basename(filename, '.json5');
+  const safety = validateSubmissionSafety(raw, slug);
+  if (!safety.valid || !safety.film) {
+    for (const issue of safety.issues) {
+      errors.push(`${filename} [${issue.path}]: ${issue.message}`);
+    }
+    return null;
+  }
+
+  return safety.film;
 }
 
 function main() {
-  const maxDiffLines =
-    Number(process.env.MAX_DIFF_LINES) || DEFAULT_MAX_DIFF_LINES;
-  const maxFiles =
-    Number(process.env.MAX_CHANGED_FILES) || DEFAULT_MAX_CHANGED_FILES;
+  const errors: string[] = [];
+  let filesToValidate: string[];
+  let diffSummary = '';
+  const statsByFile = new Map<string, ChangedFileStat>();
 
-  const changedFiles = getChangedFiles();
-  const diffCheck = checkChangedFilesAndDiff(changedFiles, {
-    maxDiffLines,
-    maxFiles,
-  });
+  if (process.env.CHANGED_FILES_JSON) {
+    const maxDiffLines =
+      Number(process.env.MAX_DIFF_LINES) || DEFAULT_MAX_DIFF_LINES;
+    const maxFiles =
+      Number(process.env.MAX_CHANGED_FILES) || DEFAULT_MAX_CHANGED_FILES;
 
-  const errors: string[] = [...diffCheck.issues];
+    const changedFiles = JSON.parse(
+      process.env.CHANGED_FILES_JSON,
+    ) as ChangedFileStat[];
+    const diffCheck = checkChangedFilesAndDiff(changedFiles, {
+      maxDiffLines,
+      maxFiles,
+    });
+    errors.push(...diffCheck.issues);
 
-  for (const file of changedFiles) {
-    const fullPath = resolve(ROOT, file.filename);
-    if (!existsSync(fullPath)) {
+    for (const file of changedFiles) {
+      statsByFile.set(file.filename, file);
+    }
+
+    filesToValidate = changedFiles
+      .filter(
+        (file) =>
+          DATA_FILE_PATH_RE.test(file.filename) &&
+          (file.status === 'added' || file.status === 'modified'),
+      )
+      .map((file) => file.filename);
+    diffSummary = ` (total diff: ${diffCheck.totalDiffLines} lines <= ${maxDiffLines})`;
+  } else {
+    // Local scan: run per-file safety checks without PR file-count or diff-line limits
+    filesToValidate = getLocalDataFiles();
+  }
+
+  const videoIdToFiles = collectYoutubeVideoIds(getLocalDataFiles());
+
+  for (const filename of filesToValidate) {
+    const film = validateDataFile(filename, errors);
+    if (!film) continue;
+
+    const videoId = extractYoutubeVideoId(film.youtubeLink);
+    const duplicates = videoId
+      ? (videoIdToFiles.get(videoId) ?? []).filter((f) => f !== filename)
+      : [];
+    if (duplicates.length > 0) {
       errors.push(
-        `${file.filename}: file was deleted or missing (deletions require manual review)`,
+        `${filename} [youtubeLink]: duplicate YouTube video ID "${videoId}" (already used by ${duplicates.join(', ')})`,
       );
       continue;
     }
 
-    let raw: unknown;
-    try {
-      raw = JSON5.parse(readFileSync(fullPath, 'utf-8'));
-    } catch (err) {
-      errors.push(`${file.filename}: JSON5 parse error (${err})`);
-      continue;
-    }
-
-    const slug = basename(file.filename, '.json5');
-    const safety = validateSubmissionSafety(raw, slug);
-    if (!safety.valid) {
-      for (const issue of safety.issues) {
-        errors.push(`${file.filename} [${issue.path}]: ${issue.message}`);
-      }
-    } else {
-      console.log(
-        `  ✓  ${file.filename} (${file.additions}+ / ${file.deletions}-) passed safety & URL checks`,
-      );
-    }
+    const stat = statsByFile.get(filename);
+    const diffInfo = stat ? ` (${stat.additions}+ / ${stat.deletions}-)` : '';
+    console.log(`  ✓  ${filename}${diffInfo} passed safety & URL checks`);
   }
 
   if (errors.length > 0) {
-    console.error('\nData PR safety check failed:');
+    console.error('\nData safety check failed:');
     for (const err of errors) {
       console.error(`  ✗  ${err}`);
     }
@@ -104,7 +158,7 @@ function main() {
   }
 
   console.log(
-    `\nAll ${changedFiles.length} data file(s) passed safety checks (total diff: ${diffCheck.totalDiffLines} lines <= ${maxDiffLines}).\n`,
+    `\nAll ${filesToValidate.length} data file(s) passed safety checks${diffSummary}.\n`,
   );
 }
 

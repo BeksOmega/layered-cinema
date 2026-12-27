@@ -1,5 +1,11 @@
 import JSON5 from 'json5';
-import { type Film, FilmSchema, KEBAB_RE } from './schema';
+import {
+  type Film,
+  FilmSchema,
+  KEBAB_RE,
+  YOUTUBE_SHORT_HOST,
+  YOUTUBE_WATCH_HOSTS,
+} from './schema';
 
 export const MAX_SLUG_LENGTH = 80;
 export const MAX_JSON5_BYTES = 64 * 1024; // 64 KB
@@ -10,18 +16,17 @@ export const MAX_LINKS_PER_ARTIFACT = 20;
 export const MAX_TAGS_PER_ARTIFACT = 25;
 export const MAX_DESCRIPTION_LENGTH = 4000;
 export const MAX_TITLE_LENGTH = 200;
-export const MAX_SUMMARY_LENGTH = 300;
 export const DEFAULT_MAX_DIFF_LINES = 500;
 export const DEFAULT_MAX_CHANGED_FILES = 5;
 
 export const DATA_FILE_PATH_RE = /^data\/[a-z0-9]+(?:-[a-z0-9]+)*\.json5$/;
 
 const YOUTUBE_ALLOWED_HOSTS = new Set([
-  'youtu.be',
-  'youtube.com',
-  'www.youtube.com',
-  'm.youtube.com',
+  YOUTUBE_SHORT_HOST,
+  ...YOUTUBE_WATCH_HOSTS,
 ]);
+
+const ALLOWED_FILE_STATUSES = new Set(['added', 'modified']);
 
 const BLOCKED_LINK_HOSTS = new Set([
   'localhost',
@@ -53,6 +58,7 @@ export interface SafetyValidationResult {
 
 export interface ChangedFileStat {
   filename: string;
+  status: string;
   additions: number;
   deletions: number;
 }
@@ -114,7 +120,7 @@ export function validateSafeUrl(
     return 'URL must not contain embedded credentials';
   }
 
-  const host = parsed.hostname.toLowerCase();
+  const host = parsed.hostname.toLowerCase().replace(/\.$/, '');
 
   if (isDisallowedHost(host)) {
     return `Disallowed host "${host}" (local, internal, or IP literal hosts are not allowed)`;
@@ -135,59 +141,6 @@ export function validateSafeUrl(
 }
 
 /**
- * Converts a title into a valid lowercase kebab-case slug.
- */
-export function slugifyTitle(input: string): string {
-  return input
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, MAX_SLUG_LENGTH)
-    .replace(/-+$/, '');
-}
-
-/**
- * Normalizes a YouTube watch or share URL into a `https://youtu.be/<ID>` share link
- * (preserving start timestamp `t` if present), or returns the original string if unrecognized.
- */
-export function normalizeYoutubeShortLink(rawUrl: string): string {
-  const trimmed = rawUrl.trim();
-  if (!trimmed) return trimmed;
-  try {
-    const parsed = new URL(trimmed);
-    const host = parsed.hostname.toLowerCase();
-    let videoId: string | null = null;
-    if (host === 'youtu.be') {
-      videoId = parsed.pathname.replace(/^\/+/, '').split('/')[0] || null;
-    } else if (
-      host === 'youtube.com' ||
-      host === 'www.youtube.com' ||
-      host === 'm.youtube.com'
-    ) {
-      if (parsed.pathname === '/watch') {
-        videoId = parsed.searchParams.get('v');
-      } else if (parsed.pathname.startsWith('/embed/')) {
-        videoId = parsed.pathname.slice('/embed/'.length).split('/')[0] || null;
-      } else if (parsed.pathname.startsWith('/shorts/')) {
-        videoId =
-          parsed.pathname.slice('/shorts/'.length).split('/')[0] || null;
-      }
-    }
-    if (!videoId || !/^[\w-]+$/.test(videoId)) {
-      return trimmed;
-    }
-    const t = parsed.searchParams.get('t');
-    return t
-      ? `https://youtu.be/${videoId}?t=${encodeURIComponent(t)}`
-      : `https://youtu.be/${videoId}`;
-  } catch {
-    return trimmed;
-  }
-}
-
-/**
  * Validates a film slug strictly for `data/<slug>.json5`.
  */
 export function validateSlug(slug: string): string | null {
@@ -200,10 +153,6 @@ export function validateSlug(slug: string): string | null {
   if (!KEBAB_RE.test(slug)) {
     return 'Slug must be lowercase kebab-case (e.g. my-film)';
   }
-  const fullPath = `data/${slug}.json5`;
-  if (!DATA_FILE_PATH_RE.test(fullPath)) {
-    return 'Slug produces an invalid data file path';
-  }
   return null;
 }
 
@@ -211,45 +160,11 @@ export function validateSlug(slug: string): string | null {
  * Deterministically serializes a validated Film into clean JSON5 with trailing newline.
  */
 export function serializeFilmJson5(film: Film): string {
-  const normalized: Record<string, unknown> = {
-    title: film.title,
-    youtubeLink: film.youtubeLink,
-    defaultTimelineTags: film.defaultTimelineTags,
-    artifacts: film.artifacts.map((artifact) => {
-      const entry: Record<string, unknown> = {
-        id: artifact.id,
-        title: artifact.title,
-      };
-      if (artifact.description && artifact.description.trim().length > 0) {
-        entry.description = artifact.description;
-      }
-      entry.tags = artifact.tags;
-      entry.timestamps = artifact.timestamps.map((ts) => {
-        const tsObj: Record<string, unknown> = { time: ts.time };
-        if (ts.endTime != null) tsObj.endTime = ts.endTime;
-        if (ts.label && ts.label.trim().length > 0) tsObj.label = ts.label;
-        return tsObj;
-      });
-      entry.videos = artifact.videos.map((v) => {
-        const vObj: Record<string, unknown> = { youtubeLink: v.youtubeLink };
-        if (v.duration != null) vObj.duration = v.duration;
-        if (v.type) vObj.type = v.type;
-        return vObj;
-      });
-      entry.links = artifact.links.map((l) => {
-        const lObj: Record<string, unknown> = { url: l.url, title: l.title };
-        if (l.type) lObj.type = l.type;
-        return lObj;
-      });
-      return entry;
-    }),
-  };
-
-  return `${JSON5.stringify(normalized, null, 2)}\n`;
+  return `${JSON5.stringify(film, null, 2)}\n`;
 }
 
 /**
- * Full shared validation for film submissions (used in browser editor, Worker, and CI auto-merge).
+ * Full validation for film submissions.
  */
 export function validateSubmissionSafety(
   rawFilm: unknown,
@@ -424,6 +339,11 @@ export function checkChangedFilesAndDiff(
 
   let totalDiffLines = 0;
   for (const file of files) {
+    if (!ALLOWED_FILE_STATUSES.has(file.status)) {
+      issues.push(
+        `Disallowed file status "${file.status ?? 'unknown'}" for "${file.filename}": auto-merge only allows added or modified files`,
+      );
+    }
     if (!DATA_FILE_PATH_RE.test(file.filename)) {
       issues.push(
         `Disallowed file path "${file.filename}": auto-merge only allows data/<kebab-slug>.json5`,
