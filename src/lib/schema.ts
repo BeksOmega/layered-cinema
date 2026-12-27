@@ -23,8 +23,8 @@ export const LinkSchema = z.object({
 const kebab = z
   .string()
   .regex(
-    /^[a-z0-9-]+$/,
-    'Must be lowercase kebab-case (letters, numbers, hyphens only)',
+    /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+    'Must be lowercase kebab-case (letters and numbers separated by single hyphens; no leading, trailing, or consecutive hyphens)',
   );
 
 export const TimestampSchema = z
