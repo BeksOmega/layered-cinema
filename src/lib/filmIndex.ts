@@ -1,9 +1,11 @@
 import JSON5 from 'json5';
+import { resolveDataBaseUrl } from './dataConfig';
 import { type Film, FilmSchema } from './schema';
 
-const DATA_ORIGIN = 'https://beksomega.github.io';
-const DATA_PATH_PREFIX = '/layered-cinema/';
-const DATA_BASE_URL = `${DATA_ORIGIN}/layered-cinema`;
+const DATA_BASE_URL = resolveDataBaseUrl(import.meta.env.VITE_DATA_BASE_URL);
+const DATA_BASE_PARSED = new URL(`${DATA_BASE_URL}/`);
+const DATA_ORIGIN = DATA_BASE_PARSED.origin;
+const DATA_PATH_PREFIX = DATA_BASE_PARSED.pathname;
 const SAFE_FILM_FILENAME_RE = /^[a-zA-Z0-9._-]+\.json5$/;
 
 let indexFetch: Promise<Record<string, string>> | null = null;
