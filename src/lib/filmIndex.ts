@@ -1,11 +1,12 @@
 import JSON5 from 'json5';
+import { resolveDataBaseUrl } from './dataConfig';
 import {
-  extractYoutubeVideoId as parseYoutubeVideoId,
   type Film,
   FilmSchema,
+  extractYoutubeVideoId as parseYoutubeVideoId,
 } from './schema';
 
-const DATA_BASE_URL = 'https://beksomega.github.io/layered-cinema';
+const DATA_BASE_URL = resolveDataBaseUrl(import.meta.env.VITE_DATA_BASE_URL);
 
 let indexFetch: Promise<Record<string, string>> | null = null;
 
