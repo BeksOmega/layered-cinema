@@ -2,11 +2,11 @@ import type { Meta, StoryObj } from '@storybook/react';
 import { fn } from '@storybook/test';
 import { useEffect, useState } from 'react';
 import { TEST_FILM, TEST_FILM_DURATION } from '@/stories/testFilm';
-import App, { type AppProps } from './App';
+import { FilmTimelines, type FilmTimelinesProps } from './App';
 
 const meta = {
-  title: 'Content/App',
-  component: App,
+  title: 'Content/FilmTimelines',
+  component: FilmTimelines,
   parameters: {
     layout: 'padded',
     backgrounds: {
@@ -24,69 +24,46 @@ const meta = {
   args: {
     onSeek: fn(),
     onArtifactSelect: fn(),
-    inline: true,
   },
   tags: ['autodocs'],
-} satisfies Meta<typeof App>;
+} satisfies Meta<typeof FilmTimelines>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function ControlledApp(props: AppProps) {
-  const [currentTime, setCurrentTime] = useState(props.currentTime ?? 0);
+function InteractiveTimelines(props: FilmTimelinesProps) {
+  const [currentTime, setCurrentTime] = useState(props.currentTime);
 
   useEffect(() => {
-    setCurrentTime(props.currentTime ?? 0);
+    setCurrentTime(props.currentTime);
   }, [props.currentTime]);
 
   return (
-    <App
+    <FilmTimelines
       {...props}
       currentTime={currentTime}
       onSeek={(time) => {
         setCurrentTime(time);
-        props.onSeek?.(time);
+        props.onSeek(time);
       }}
     />
   );
 }
 
 export const DefaultTagStrips: Story = {
-  render: (args) => <ControlledApp {...args} />,
+  render: (args) => <InteractiveTimelines {...args} />,
   args: {
-    cinemaOn: true,
     film: TEST_FILM,
     currentTime: 1850,
     duration: TEST_FILM_DURATION,
-    inline: true,
   },
 };
 
 export const FallbackSingleStrip: Story = {
-  render: (args) => <ControlledApp {...args} />,
+  render: (args) => <InteractiveTimelines {...args} />,
   args: {
-    cinemaOn: true,
     film: { ...TEST_FILM, defaultTimelineTags: [] },
     currentTime: 1200,
     duration: TEST_FILM_DURATION,
-    inline: true,
-  },
-};
-
-export const HiddenWhenOff: Story = {
-  render: (args) => (
-    <div className="px-6">
-      <p className="text-xs text-zinc-500">
-        App renders nothing when Cinema Mode is off.
-      </p>
-      <ControlledApp {...args} />
-    </div>
-  ),
-  args: {
-    cinemaOn: false,
-    film: TEST_FILM,
-    currentTime: 0,
-    duration: TEST_FILM_DURATION,
-    inline: true,
   },
 };

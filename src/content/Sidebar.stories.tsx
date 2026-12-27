@@ -2,11 +2,15 @@ import type { Meta, StoryObj } from '@storybook/react';
 import { fn } from '@storybook/test';
 import { useEffect, useState } from 'react';
 import { TEST_FILM } from '@/stories/testFilm';
-import Sidebar, { defaultArtifactsFor, type SidebarProps } from './Sidebar';
+import {
+  defaultArtifactsFor,
+  SidebarView,
+  type SidebarViewProps,
+} from './Sidebar';
 
 const meta = {
   title: 'Content/Sidebar',
-  component: Sidebar,
+  component: SidebarView,
   parameters: {
     layout: 'fullscreen',
     backgrounds: {
@@ -28,52 +32,50 @@ const meta = {
     onTimestampClick: fn(),
   },
   tags: ['autodocs'],
-} satisfies Meta<typeof Sidebar>;
+} satisfies Meta<typeof SidebarView>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function ControlledSidebar(props: SidebarProps) {
-  const [cinemaOn, setCinemaOn] = useState(Boolean(props.cinemaOn));
+function InteractiveSidebar(props: SidebarViewProps) {
+  const [cinemaOn, setCinemaOn] = useState(props.cinemaOn);
 
   useEffect(() => {
-    setCinemaOn(Boolean(props.cinemaOn));
+    setCinemaOn(props.cinemaOn);
   }, [props.cinemaOn]);
 
   return (
-    <Sidebar
+    <SidebarView
       {...props}
       cinemaOn={cinemaOn}
       onToggleCinema={(next) => {
         setCinemaOn(next);
-        props.onToggleCinema?.(next);
+        props.onToggleCinema(next);
       }}
     />
   );
 }
 
 export const CinemaOff: Story = {
-  render: (args) => <ControlledSidebar {...args} />,
+  render: (args) => <InteractiveSidebar {...args} />,
   args: {
     cinemaOn: false,
-    film: TEST_FILM,
+    artifacts: defaultArtifactsFor(TEST_FILM),
   },
 };
 
 export const DefaultArtifacts: Story = {
-  render: (args) => <ControlledSidebar {...args} />,
+  render: (args) => <InteractiveSidebar {...args} />,
   args: {
     cinemaOn: true,
-    film: TEST_FILM,
     artifacts: defaultArtifactsFor(TEST_FILM),
   },
 };
 
 export const MultipleExpandedArtifacts: Story = {
-  render: (args) => <ControlledSidebar {...args} />,
+  render: (args) => <InteractiveSidebar {...args} />,
   args: {
     cinemaOn: true,
-    film: TEST_FILM,
     artifacts: TEST_FILM.artifacts,
   },
 };

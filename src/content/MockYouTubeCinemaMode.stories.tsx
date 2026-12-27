@@ -2,11 +2,12 @@ import type { Meta, StoryObj } from '@storybook/react';
 import { useCallback, useState } from 'react';
 import type { Artifact } from '@/lib/schema';
 import { TEST_FILM, TEST_FILM_DURATION } from '@/stories/testFilm';
-import App from './App';
-import Sidebar, {
+import { FilmTimelines } from './App';
+import {
   defaultArtifactsFor,
   formatTime,
   parseTimeToSeconds,
+  SidebarView,
 } from './Sidebar';
 
 interface MockYouTubeCinemaModeProps {
@@ -106,15 +107,15 @@ function MockYouTubeCinemaMode({
             </div>
           </div>
 
-          <App
-            cinemaOn={cinemaOn}
-            film={TEST_FILM}
-            currentTime={currentTime}
-            duration={TEST_FILM_DURATION}
-            inline
-            onSeek={setCurrentTime}
-            onArtifactSelect={handleArtifactSelect}
-          />
+          {cinemaOn && (
+            <FilmTimelines
+              film={TEST_FILM}
+              currentTime={currentTime}
+              duration={TEST_FILM_DURATION}
+              onSeek={setCurrentTime}
+              onArtifactSelect={handleArtifactSelect}
+            />
+          )}
 
           {/* Mock below-player metadata — hidden in Cinema Mode */}
           {!cinemaOn && (
@@ -132,9 +133,8 @@ function MockYouTubeCinemaMode({
 
         {/* Secondary column: Sidebar + mock recommendations */}
         <aside className="w-[380px] shrink-0">
-          <Sidebar
+          <SidebarView
             cinemaOn={cinemaOn}
-            film={TEST_FILM}
             artifacts={artifacts}
             onToggleCinema={handleToggleCinema}
             onTimestampClick={handleTimestampClick}

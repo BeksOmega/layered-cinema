@@ -1,13 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { fn } from '@storybook/test';
 import { useEffect, useState } from 'react';
-import CinemaModeToggle, {
-  type CinemaModeToggleProps,
+import {
+  CinemaModeToggleView,
+  type CinemaModeToggleViewProps,
 } from './CinemaModeToggle';
 
 const meta = {
   title: 'Content/CinemaModeToggle',
-  component: CinemaModeToggle,
+  component: CinemaModeToggleView,
   parameters: {
     layout: 'centered',
     backgrounds: {
@@ -26,38 +27,38 @@ const meta = {
     onToggle: fn(),
   },
   tags: ['autodocs'],
-} satisfies Meta<typeof CinemaModeToggle>;
+} satisfies Meta<typeof CinemaModeToggleView>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function ControlledToggle(props: CinemaModeToggleProps) {
-  const [cinemaOn, setCinemaOn] = useState(Boolean(props.cinemaOn));
+function InteractiveToggle(props: CinemaModeToggleViewProps) {
+  const [cinemaOn, setCinemaOn] = useState(props.cinemaOn);
 
   useEffect(() => {
-    setCinemaOn(Boolean(props.cinemaOn));
+    setCinemaOn(props.cinemaOn);
   }, [props.cinemaOn]);
 
   return (
-    <CinemaModeToggle
+    <CinemaModeToggleView
       cinemaOn={cinemaOn}
       onToggle={(next) => {
         setCinemaOn(next);
-        props.onToggle?.(next);
+        props.onToggle(next);
       }}
     />
   );
 }
 
 export const Off: Story = {
-  render: (args) => <ControlledToggle {...args} />,
+  render: (args) => <InteractiveToggle {...args} />,
   args: {
     cinemaOn: false,
   },
 };
 
 export const On: Story = {
-  render: (args) => <ControlledToggle {...args} />,
+  render: (args) => <InteractiveToggle {...args} />,
   args: {
     cinemaOn: true,
   },

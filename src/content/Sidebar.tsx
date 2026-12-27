@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
-import { getFilmData } from '@/lib/filmIndex';
-import type { Artifact, Film } from '@/lib/schema';
-import CinemaModeToggle from './CinemaModeToggle';
+import { useState, useEffect, useCallback } from 'react';
+import CinemaModeToggle, { CinemaModeToggleView } from './CinemaModeToggle';
 import Details from './components/Details';
+import { getFilmData } from '@/lib/filmIndex';
+import type { Film, Artifact } from '@/lib/schema';
 
 export function defaultArtifactsFor(film: Film): Artifact[] {
   const seen = new Set<string>();
@@ -21,8 +21,7 @@ export function formatTime(seconds: number): string {
   const h = Math.floor(seconds / 3600);
   const m = Math.floor((seconds % 3600) / 60);
   const s = Math.floor(seconds % 60);
-  if (h > 0)
-    return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
@@ -33,131 +32,125 @@ export function parseTimeToSeconds(time: string): number {
     : parts[0] * 60 + parts[1];
 }
 
-export interface SidebarProps {
-  videoId?: string;
-  cinemaOn?: boolean;
-  film?: Film | null;
-  artifacts?: Artifact[];
-  onToggleCinema?: (checked: boolean) => void;
-  onTimestampClick?: (timestamp: { time: string }) => void;
+function ArtifactList({
+  artifacts,
+  onTimestampClick,
+}: {
+  artifacts: Artifact[];
+  onTimestampClick: (ts: { time: string }) => void;
+}) {
+  return (
+    <>
+      {artifacts.map((artifact) => (
+        <Details
+          key={artifact.id}
+          inline
+          title={artifact.title}
+          description={artifact.description ?? ''}
+          timestamps={artifact.timestamps.map((ts) => ({ time: formatTime(ts.time) }))}
+          tags={artifact.tags}
+          onTimestampClick={onTimestampClick}
+        />
+      ))}
+    </>
+  );
 }
 
-export default function Sidebar({
-  videoId,
-  cinemaOn: cinemaOnProp,
-  film: filmProp,
-  artifacts: artifactsProp,
+export interface SidebarViewProps {
+  cinemaOn: boolean;
+  artifacts: Artifact[];
+  onToggleCinema: (checked: boolean) => void;
+  onTimestampClick: (timestamp: { time: string }) => void;
+}
+
+export function SidebarView({
+  cinemaOn,
+  artifacts,
   onToggleCinema,
   onTimestampClick,
-}: SidebarProps) {
-  const isCinemaControlled = cinemaOnProp !== undefined;
-  const isFilmControlled = filmProp !== undefined;
-  const isArtifactsControlled = artifactsProp !== undefined;
-
-  const [internalCinemaOn, setInternalCinemaOn] = useState(() =>
-    isCinemaControlled
-      ? cinemaOnProp
-      : document.documentElement.dataset.layeredCinema === 'on',
+}: SidebarViewProps) {
+  return (
+    <div>
+      <CinemaModeToggleView cinemaOn={cinemaOn} onToggle={onToggleCinema} />
+      {cinemaOn && (
+        <ArtifactList
+          artifacts={artifacts}
+          onTimestampClick={onTimestampClick}
+        />
+      )}
+    </div>
   );
-  const [internalFilm, setInternalFilm] = useState<Film | null>(null);
-  const [internalArtifacts, setInternalArtifacts] = useState<Artifact[]>(() =>
-    cinemaOnProp && filmProp ? defaultArtifactsFor(filmProp) : [],
-  );
+}
 
-  const cinemaOn = cinemaOnProp ?? internalCinemaOn;
-  const film = isFilmControlled ? filmProp : internalFilm;
-  const artifacts = artifactsProp ?? internalArtifacts;
+interface Props {
+  videoId: string;
+}
+
+export default function Sidebar({ videoId }: Props) {
+  const [cinemaOn, setCinemaOn] = useState(
+    () => document.documentElement.dataset.layeredCinema === 'on',
+  );
+  const [film, setFilm] = useState<Film | null>(null);
+  const [artifacts, setArtifacts] = useState<Artifact[]>([]);
 
   useEffect(() => {
-    if (isCinemaControlled) return;
     const obs = new MutationObserver(() => {
-      setInternalCinemaOn(
-        document.documentElement.dataset.layeredCinema === 'on',
-      );
+      setCinemaOn(document.documentElement.dataset.layeredCinema === 'on');
     });
     obs.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ['data-layered-cinema'],
     });
     return () => obs.disconnect();
-  }, [isCinemaControlled]);
+  }, []);
 
   useEffect(() => {
-    if (isArtifactsControlled) return;
     if (!cinemaOn) {
-      if (!isFilmControlled) setInternalFilm(null);
-      setInternalArtifacts([]);
+      setFilm(null);
+      setArtifacts([]);
       return;
     }
-    if (isFilmControlled) {
-      setInternalArtifacts(filmProp ? defaultArtifactsFor(filmProp) : []);
-      return;
-    }
-    if (!videoId) return;
     let cancelled = false;
     getFilmData(videoId).then((data) => {
       if (cancelled) return;
-      setInternalFilm(data);
-      setInternalArtifacts(data ? defaultArtifactsFor(data) : []);
+      setFilm(data);
+      setArtifacts(data ? defaultArtifactsFor(data) : []);
     });
     return () => {
       cancelled = true;
     };
-  }, [cinemaOn, videoId, isFilmControlled, isArtifactsControlled, filmProp]);
+  }, [cinemaOn, videoId]);
 
   useEffect(() => {
-    if (isArtifactsControlled) return;
     const handler = (e: Event) => {
-      const { artifactIndex } = (e as CustomEvent<{ artifactIndex: number }>)
-        .detail;
+      const { artifactIndex } = (e as CustomEvent<{ artifactIndex: number }>).detail;
       const clicked = film?.artifacts[artifactIndex];
       if (!clicked) return;
-      setInternalArtifacts((prev) =>
+      setArtifacts((prev) =>
         prev.some((a) => a.id === clicked.id)
           ? prev.filter((a) => a.id !== clicked.id)
           : [...prev, clicked],
       );
     };
     document.addEventListener('layered-cinema:artifact-select', handler);
-    return () =>
-      document.removeEventListener('layered-cinema:artifact-select', handler);
-  }, [film, isArtifactsControlled]);
+    return () => document.removeEventListener('layered-cinema:artifact-select', handler);
+  }, [film]);
 
-  const handleTimestampClick = useCallback(
-    (ts: { time: string }) => {
-      if (onTimestampClick) {
-        onTimestampClick(ts);
-        return;
-      }
-      const seconds = parseTimeToSeconds(ts.time);
-      const video = document.querySelector('video');
-      if (video) video.currentTime = seconds;
-    },
-    [onTimestampClick],
-  );
-
-  const toggleProps =
-    isCinemaControlled || onToggleCinema !== undefined
-      ? { cinemaOn, onToggle: onToggleCinema }
-      : { videoId };
+  const handleTimestampClick = useCallback((ts: { time: string }) => {
+    const seconds = parseTimeToSeconds(ts.time);
+    const video = document.querySelector('video');
+    if (video) video.currentTime = seconds;
+  }, []);
 
   return (
     <div>
-      <CinemaModeToggle {...toggleProps} />
-      {cinemaOn &&
-        artifacts.map((artifact) => (
-          <Details
-            key={artifact.id}
-            inline
-            title={artifact.title}
-            description={artifact.description ?? ''}
-            timestamps={artifact.timestamps.map((ts) => ({
-              time: formatTime(ts.time),
-            }))}
-            tags={artifact.tags}
-            onTimestampClick={handleTimestampClick}
-          />
-        ))}
+      <CinemaModeToggle videoId={videoId} />
+      {cinemaOn && (
+        <ArtifactList
+          artifacts={artifacts}
+          onTimestampClick={handleTimestampClick}
+        />
+      )}
     </div>
   );
 }

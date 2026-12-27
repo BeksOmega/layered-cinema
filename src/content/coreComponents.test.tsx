@@ -2,9 +2,9 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TEST_FILM, TEST_FILM_DURATION } from '@/stories/testFilm';
-import App from './App';
-import CinemaModeToggle from './CinemaModeToggle';
-import Sidebar, { defaultArtifactsFor } from './Sidebar';
+import { FilmTimelines } from './App';
+import { CinemaModeToggleView } from './CinemaModeToggle';
+import { defaultArtifactsFor, SidebarView } from './Sidebar';
 
 describe('TEST_FILM fixture', () => {
   it('loads and validates data/test-film.json5 against FilmSchema', () => {
@@ -14,7 +14,7 @@ describe('TEST_FILM fixture', () => {
   });
 });
 
-describe('CinemaModeToggle (controlled)', () => {
+describe('CinemaModeToggleView', () => {
   afterEach(() => {
     localStorage.clear();
     document.documentElement.removeAttribute('dark');
@@ -25,7 +25,7 @@ describe('CinemaModeToggle (controlled)', () => {
     const user = userEvent.setup();
     const onToggle = vi.fn();
 
-    render(<CinemaModeToggle cinemaOn={false} onToggle={onToggle} />);
+    render(<CinemaModeToggleView cinemaOn={false} onToggle={onToggle} />);
 
     const toggle = screen.getByRole('switch', { name: /cinema mode/i });
     expect(toggle).toHaveAttribute('aria-checked', 'false');
@@ -39,14 +39,13 @@ describe('CinemaModeToggle (controlled)', () => {
   });
 });
 
-describe('Sidebar (injected props)', () => {
+describe('SidebarView', () => {
   it('renders default artifacts when cinemaOn is true without fetching', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
 
     render(
-      <Sidebar
+      <SidebarView
         cinemaOn
-        film={TEST_FILM}
         artifacts={defaultArtifactsFor(TEST_FILM)}
         onToggleCinema={vi.fn()}
         onTimestampClick={vi.fn()}
@@ -66,11 +65,11 @@ describe('Sidebar (injected props)', () => {
     const onToggleCinema = vi.fn();
 
     render(
-      <Sidebar
+      <SidebarView
         cinemaOn={false}
-        film={TEST_FILM}
         artifacts={defaultArtifactsFor(TEST_FILM)}
         onToggleCinema={onToggleCinema}
+        onTimestampClick={vi.fn()}
       />,
     );
 
@@ -85,9 +84,8 @@ describe('Sidebar (injected props)', () => {
     const onTimestampClick = vi.fn();
 
     render(
-      <Sidebar
+      <SidebarView
         cinemaOn
-        film={TEST_FILM}
         artifacts={[TEST_FILM.artifacts[0]]}
         onToggleCinema={vi.fn()}
         onTimestampClick={onTimestampClick}
@@ -99,31 +97,29 @@ describe('Sidebar (injected props)', () => {
   });
 });
 
-describe('App (injected props)', () => {
-  it('renders nothing when cinemaOn is false', () => {
+describe('FilmTimelines', () => {
+  it('renders nothing when film has no artifacts', () => {
     const { container } = render(
-      <App
-        cinemaOn={false}
-        film={TEST_FILM}
+      <FilmTimelines
+        film={{ ...TEST_FILM, artifacts: [] }}
         currentTime={0}
         duration={TEST_FILM_DURATION}
-        inline
+        onSeek={vi.fn()}
+        onArtifactSelect={vi.fn()}
       />,
     );
 
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('renders default tag strips when cinemaOn is true without fetching', () => {
+  it('renders default tag strips without fetching', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
 
     render(
-      <App
-        cinemaOn
+      <FilmTimelines
         film={TEST_FILM}
         currentTime={1850}
         duration={TEST_FILM_DURATION}
-        inline
         onSeek={vi.fn()}
         onArtifactSelect={vi.fn()}
       />,
@@ -138,12 +134,10 @@ describe('App (injected props)', () => {
 
   it('falls back to a single unlabeled strip when defaultTimelineTags is empty', () => {
     render(
-      <App
-        cinemaOn
+      <FilmTimelines
         film={{ ...TEST_FILM, defaultTimelineTags: [] }}
         currentTime={1200}
         duration={TEST_FILM_DURATION}
-        inline
         onSeek={vi.fn()}
         onArtifactSelect={vi.fn()}
       />,
