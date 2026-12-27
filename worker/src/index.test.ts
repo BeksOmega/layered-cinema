@@ -373,7 +373,8 @@ describe('Cloudflare Worker wiki submission endpoint', () => {
         slug: 'spirited-away',
         film: {
           ...validFilm,
-          title: 'Spirited\nAway @admin Fixes #12',
+          title:
+            'Spirited\nAway @admin Fixes #12 GH-34 https://github.com/BeksOmega/layered-cinema/issues/56',
         },
         summary: 'Hey @octocat\nFixes #12\n```',
         turnstileToken: 'valid-token',
@@ -385,11 +386,19 @@ describe('Cloudflare Worker wiki submission endpoint', () => {
     expect(commitPayload.message).not.toContain('\n');
     expect(commitPayload.message).toContain('@\u200badmin');
     expect(commitPayload.message).toContain('#\u200b12');
+    expect(commitPayload.message).toContain('GH-\u200b34');
+    expect(commitPayload.message).toContain(
+      'https://\u200bgithub.com/BeksOmega/layered-cinema/issues/56',
+    );
     expect(prPayload.title).not.toContain('\n');
     expect(prPayload.title).toContain('@\u200badmin');
     expect(prPayload.title).toContain('#\u200b12');
+    expect(prPayload.title).toContain('GH-\u200b34');
+    expect(prPayload.title).toContain(
+      'https://\u200bgithub.com/BeksOmega/layered-cinema/issues/56',
+    );
     expect(prPayload.body).toContain(
-      '- **Film:** Spirited Away @\u200badmin Fixes #\u200b12',
+      '- **Film:** Spirited Away @\u200badmin Fixes #\u200b12 GH-\u200b34 https://\u200bgithub.com/BeksOmega/layered-cinema/issues/56',
     );
     expect(prPayload.body).toContain(
       '### Contributor Summary\n\n    Hey @octocat\n    Fixes #12\n    ```',

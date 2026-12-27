@@ -47,7 +47,7 @@ function sanitizeTitleText(text: string): string {
   return text
     .replace(/\s+/g, ' ')
     .trim()
-    .replace(/([@#])/g, '$1\u200b');
+    .replace(/([@#]|\bGH-|:\/\/)/gi, '$1\u200b');
 }
 
 function encodeDerLength(len: number): Uint8Array {
