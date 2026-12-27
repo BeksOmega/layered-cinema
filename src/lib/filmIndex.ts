@@ -1,5 +1,9 @@
 import JSON5 from 'json5';
-import { FilmSchema, type Film } from './schema';
+import {
+  extractYoutubeVideoId as parseYoutubeVideoId,
+  type Film,
+  FilmSchema,
+} from './schema';
 
 const DATA_BASE_URL = 'https://beksomega.github.io/layered-cinema';
 
@@ -30,8 +34,7 @@ function getIndex(): Promise<Record<string, string>> {
 }
 
 export function extractYoutubeVideoId(url: string): string | null {
-  const match = url.match(/[?&]v=([\w-]+)/);
-  const videoId = match?.[1] ?? null;
+  const videoId = parseYoutubeVideoId(url);
   console.log('[layered-cinema] extractYoutubeVideoId:', url, '->', videoId);
   return videoId;
 }

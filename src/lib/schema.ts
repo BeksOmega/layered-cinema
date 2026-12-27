@@ -1,10 +1,62 @@
 import { z } from 'zod';
 
+const ALLOWED_URL_PROTOCOLS = new Set(['https:', 'http:']);
+const YOUTUBE_SHORT_HOST = 'youtu.be';
+const YOUTUBE_WATCH_HOSTS = new Set([
+  'youtube.com',
+  'www.youtube.com',
+  'm.youtube.com',
+]);
+const YOUTUBE_VIDEO_ID_RE = /^[\w-]+$/;
+const YOUTUBE_SHORT_PATH_RE = /^\/([\w-]+)$/;
+
+export function isHttpUrl(value: string): boolean {
+  try {
+    const { protocol } = new URL(value);
+    return ALLOWED_URL_PROTOCOLS.has(protocol);
+  } catch {
+    return false;
+  }
+}
+
+export function extractYoutubeVideoId(url: string): string | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return null;
+  }
+
+  if (!ALLOWED_URL_PROTOCOLS.has(parsed.protocol)) {
+    return null;
+  }
+
+  if (parsed.hostname === YOUTUBE_SHORT_HOST) {
+    const match = parsed.pathname.match(YOUTUBE_SHORT_PATH_RE);
+    return match ? match[1] : null;
+  }
+
+  if (YOUTUBE_WATCH_HOSTS.has(parsed.hostname)) {
+    if (parsed.pathname !== '/watch') {
+      return null;
+    }
+    const videoId = parsed.searchParams.get('v');
+    return videoId && YOUTUBE_VIDEO_ID_RE.test(videoId) ? videoId : null;
+  }
+
+  return null;
+}
+
+const httpUrlSchema = z.string().url().refine(isHttpUrl, {
+  message: 'URL must use http: or https: protocol',
+});
+
 const youtubeLinkSchema = z
   .string()
   .url()
-  .refine((url) => /youtu\.be\/[\w-]+/.test(url), {
-    message: 'Must be a youtu.be share link, e.g. https://youtu.be/ID?t=123',
+  .refine((url) => extractYoutubeVideoId(url) !== null, {
+    message:
+      'Must be a valid YouTube link, e.g. https://youtu.be/ID or https://www.youtube.com/watch?v=ID',
   });
 
 export const VideoSchema = z.object({
@@ -15,7 +67,7 @@ export const VideoSchema = z.object({
 });
 
 export const LinkSchema = z.object({
-  url: z.string().url(),
+  url: httpUrlSchema,
   title: z.string().min(1),
   type: z.enum(['press', 'article', 'social', 'other']).optional(),
 });
@@ -49,13 +101,7 @@ export const ArtifactSchema = z.object({
 
 export const FilmSchema = z.object({
   title: z.string().min(1),
-  youtubeLink: z
-    .string()
-    .url()
-    .refine((url) => /youtube\.com\/watch|youtu\.be\//.test(url), {
-      message:
-        'Must be a YouTube link, e.g. https://youtu.be/ID or https://www.youtube.com/watch?v=ID',
-    }),
+  youtubeLink: youtubeLinkSchema,
   artifacts: z.array(ArtifactSchema).default([]),
   defaultTimelineTags: z.array(kebab).default([]),
 });
