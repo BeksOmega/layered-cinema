@@ -1,5 +1,3 @@
-import { extractYoutubeVideoId } from '@/lib/schema';
-
 export interface YouTubeEmbedProps {
   videoId: string;
   start?: number;
@@ -21,10 +19,6 @@ function buildEmbedUrl(
   params.set('rel', '0');
   const qs = params.toString();
   return `https://www.youtube.com/embed/${videoId}${qs ? `?${qs}` : ''}`;
-}
-
-export function extractVideoId(url: string): string | null {
-  return extractYoutubeVideoId(url);
 }
 
 export default function YouTubeEmbed({

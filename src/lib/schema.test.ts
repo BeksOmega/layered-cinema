@@ -1,28 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { extractVideoId } from '@/content/components/YouTubeEmbed';
 import {
+  ArtifactSchema,
   extractYoutubeVideoId,
   FilmSchema,
-  isHttpUrl,
   LinkSchema,
   VideoSchema,
 } from './schema';
-
-describe('isHttpUrl', () => {
-  it('accepts http and https URLs', () => {
-    expect(isHttpUrl('https://variety.com/example')).toBe(true);
-    expect(isHttpUrl('http://example.com/article?id=1')).toBe(true);
-    expect(isHttpUrl('HTTPS://EXAMPLE.COM/path')).toBe(true);
-  });
-
-  it('rejects non-HTTP(S) schemes and invalid URLs', () => {
-    expect(isHttpUrl('data:text/plain,marker')).toBe(false);
-    expect(isHttpUrl('javascript:alert(1)')).toBe(false);
-    expect(isHttpUrl('file:///etc/passwd')).toBe(false);
-    expect(isHttpUrl('ftp://example.com/file')).toBe(false);
-    expect(isHttpUrl('not-a-url')).toBe(false);
-  });
-});
 
 describe('extractYoutubeVideoId', () => {
   it('extracts video IDs from valid YouTube URLs', () => {
@@ -97,16 +80,6 @@ describe('extractYoutubeVideoId', () => {
     expect(
       extractYoutubeVideoId('https://www.youtube.com/embed/dQw4w9WgXcQ'),
     ).toBeNull();
-  });
-
-  it('is used by YouTubeEmbed.extractVideoId', () => {
-    expect(extractVideoId('https://youtu.be/dQw4w9WgXcQ?t=123')).toBe(
-      'dQw4w9WgXcQ',
-    );
-    expect(
-      extractVideoId('https://example.invalid/youtu.be/marker12345'),
-    ).toBeNull();
-    expect(extractVideoId('data:text/plain,youtu.be/marker12345')).toBeNull();
   });
 });
 
@@ -204,5 +177,60 @@ describe('FilmSchema', () => {
       expect(paths).toContain('artifacts.0.videos.0.youtubeLink');
       expect(paths).toContain('artifacts.0.links.0.url');
     }
+  });
+});
+
+const baseArtifact = {
+  id: 'scene-1',
+  title: 'Opening Scene',
+  tags: ['behind-the-scenes'],
+  timestamps: [{ time: 10 }],
+};
+
+const baseFilm = {
+  title: 'Test Film',
+  youtubeLink: 'https://youtu.be/dQw4w9WgXcQ',
+  defaultTimelineTags: ['behind-the-scenes'],
+  artifacts: [baseArtifact],
+};
+
+describe('kebab validation in FilmSchema and ArtifactSchema', () => {
+  const validTags = ['a', '0', 'rainbow', 'scene-1', 'behind-the-scenes'];
+  const invalidTags = ['-marker', 'marker-', 'a--b', '-', '--', '', 'Upper'];
+
+  it.each(validTags)('accepts valid kebab-case tag "%s"', (tag) => {
+    const parsed = FilmSchema.safeParse({
+      ...baseFilm,
+      defaultTimelineTags: [tag],
+      artifacts: [{ ...baseArtifact, id: tag, tags: [tag] }],
+    });
+    expect(parsed.success).toBe(true);
+  });
+
+  it.each(
+    invalidTags,
+  )('rejects malformed tag "%s" in defaultTimelineTags', (tag) => {
+    const parsed = FilmSchema.safeParse({
+      ...baseFilm,
+      defaultTimelineTags: [tag],
+      artifacts: [{ ...baseArtifact, tags: ['valid-tag'] }],
+    });
+    expect(parsed.success).toBe(false);
+  });
+
+  it.each(invalidTags)('rejects malformed tag "%s" in artifact.tags', (tag) => {
+    const parsed = ArtifactSchema.safeParse({
+      ...baseArtifact,
+      tags: [tag],
+    });
+    expect(parsed.success).toBe(false);
+  });
+
+  it.each(invalidTags)('rejects malformed id "%s" in artifact.id', (id) => {
+    const parsed = ArtifactSchema.safeParse({
+      ...baseArtifact,
+      id,
+    });
+    expect(parsed.success).toBe(false);
   });
 });

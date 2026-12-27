@@ -8,16 +8,6 @@ const YOUTUBE_WATCH_HOSTS = new Set([
   'm.youtube.com',
 ]);
 const YOUTUBE_VIDEO_ID_RE = /^[\w-]+$/;
-const YOUTUBE_SHORT_PATH_RE = /^\/([\w-]+)$/;
-
-export function isHttpUrl(value: string): boolean {
-  try {
-    const { protocol } = new URL(value);
-    return ALLOWED_URL_PROTOCOLS.has(protocol);
-  } catch {
-    return false;
-  }
-}
 
 export function extractYoutubeVideoId(url: string): string | null {
   let parsed: URL;
@@ -31,24 +21,22 @@ export function extractYoutubeVideoId(url: string): string | null {
     return null;
   }
 
+  let videoId: string | null = null;
   if (parsed.hostname === YOUTUBE_SHORT_HOST) {
-    const match = parsed.pathname.match(YOUTUBE_SHORT_PATH_RE);
-    return match ? match[1] : null;
+    videoId = parsed.pathname.slice(1);
+  } else if (
+    YOUTUBE_WATCH_HOSTS.has(parsed.hostname) &&
+    parsed.pathname === '/watch'
+  ) {
+    videoId = parsed.searchParams.get('v');
   }
 
-  if (YOUTUBE_WATCH_HOSTS.has(parsed.hostname)) {
-    if (parsed.pathname !== '/watch') {
-      return null;
-    }
-    const videoId = parsed.searchParams.get('v');
-    return videoId && YOUTUBE_VIDEO_ID_RE.test(videoId) ? videoId : null;
-  }
-
-  return null;
+  return videoId && YOUTUBE_VIDEO_ID_RE.test(videoId) ? videoId : null;
 }
 
-const httpUrlSchema = z.string().url().refine(isHttpUrl, {
-  message: 'URL must use http: or https: protocol',
+const httpUrlSchema = z.url({
+  protocol: /^https?$/,
+  error: 'Must be a valid http: or https: URL',
 });
 
 const youtubeLinkSchema = z
@@ -72,11 +60,13 @@ export const LinkSchema = z.object({
   type: z.enum(['press', 'article', 'social', 'other']).optional(),
 });
 
+export const KEBAB_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
 const kebab = z
   .string()
   .regex(
-    /^[a-z0-9-]+$/,
-    'Must be lowercase kebab-case (letters, numbers, hyphens only)',
+    KEBAB_RE,
+    'Must be lowercase kebab-case (letters and numbers separated by single hyphens; no leading, trailing, or consecutive hyphens)',
   );
 
 export const TimestampSchema = z
