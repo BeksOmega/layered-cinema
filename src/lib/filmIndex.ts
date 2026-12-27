@@ -1,9 +1,8 @@
 import JSON5 from 'json5';
 import { resolveDataBaseUrl } from './dataConfig';
-import { type Film, FilmSchema } from './schema';
+import { type Film, FilmSchema, SAFE_FILM_FILENAME_RE } from './schema';
 
 const DATA_BASE_URL = resolveDataBaseUrl(import.meta.env.VITE_DATA_BASE_URL);
-const SAFE_FILM_FILENAME_RE = /^[a-zA-Z0-9._-]+\.json5$/;
 
 let indexFetch: Promise<Record<string, string>> | null = null;
 

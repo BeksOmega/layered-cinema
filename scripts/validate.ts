@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, existsSync } from 'fs'
 import { join, resolve } from 'path'
 import JSON5 from 'json5'
-import { FilmSchema } from '../src/lib/schema'
+import { FilmSchema, SAFE_FILM_FILENAME_RE } from '../src/lib/schema'
 import type { ZodError } from 'zod'
 
 const DATA_DIR = resolve(process.cwd(), 'data')
@@ -34,6 +34,14 @@ const files = existsSync(DATA_DIR)
   : []
 
 for (const file of files) {
+  if (!SAFE_FILM_FILENAME_RE.test(file)) {
+    fail(
+      file,
+      `    Filename must match ${SAFE_FILM_FILENAME_RE} (ASCII letters, numbers, dots, hyphens, underscores only)`,
+    )
+    continue
+  }
+
   const filePath = join(DATA_DIR, file)
   let raw: unknown
 
