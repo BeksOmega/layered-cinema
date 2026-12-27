@@ -34,13 +34,8 @@ export default defineConfig({
     ...(isStorybook ? [] : [crx({ manifest })]),
   ],
   server: {
-    cors: {
-      origin: [
-        /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/,
-        /^chrome-extension:\/\//,
-        /^https:\/\/www\.youtube\.com$/,
-      ],
-    },
+    // The CRXJS dev service worker fetches modules from the dev server.
+    cors: { origin: /^chrome-extension:\/\// },
   },
   resolve: {
     alias: {
