@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, writeFileSync, existsSync } from 'fs'
 import { join, resolve } from 'path'
 import JSON5 from 'json5'
-import { FilmSchema } from '../src/lib/schema'
+import { FilmSchema, SAFE_FILM_FILENAME_RE } from '../src/lib/schema'
 
 const DATA_DIR = resolve(process.cwd(), 'data')
 
@@ -16,6 +16,12 @@ const index: Record<string, string> = {}
 let skipped = 0
 
 for (const file of readdirSync(DATA_DIR).filter(f => f.endsWith('.json5'))) {
+  if (!SAFE_FILM_FILENAME_RE.test(file)) {
+    console.warn(`  skipping ${file}: invalid filename`)
+    skipped++
+    continue
+  }
+
   let raw: unknown
   try {
     raw = JSON5.parse(readFileSync(join(DATA_DIR, file), 'utf-8'))

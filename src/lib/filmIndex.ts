@@ -1,10 +1,36 @@
 import JSON5 from 'json5';
 import { resolveDataBaseUrl } from './dataConfig';
-import { type Film, FilmSchema } from './schema';
+import { type Film, FilmSchema, SAFE_FILM_FILENAME_RE } from './schema';
 
 const DATA_BASE_URL = resolveDataBaseUrl(import.meta.env.VITE_DATA_BASE_URL);
 
 let indexFetch: Promise<Record<string, string>> | null = null;
+
+function isSafeFilmFilename(value: unknown): value is string {
+  return typeof value === 'string' && SAFE_FILM_FILENAME_RE.test(value);
+}
+
+function parseFilmIndex(raw: unknown): Record<string, string> {
+  const validated: Record<string, string> = Object.create(null);
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    console.error('[layered-cinema] Film index is not a plain object:', raw);
+    return validated;
+  }
+
+  for (const [videoId, filename] of Object.entries(raw)) {
+    if (!isSafeFilmFilename(filename)) {
+      console.error(
+        '[layered-cinema] Ignoring invalid film index entry:',
+        videoId,
+        filename,
+      );
+      continue;
+    }
+    validated[videoId] = filename;
+  }
+
+  return validated;
+}
 
 function getIndex(): Promise<Record<string, string>> {
   if (!indexFetch) {
@@ -18,9 +44,9 @@ function getIndex(): Promise<Record<string, string>> {
             r.status,
             r.statusText,
           );
-          return {} as Record<string, string>;
+          return Object.create(null) as Record<string, string>;
         }
-        return r.json() as Promise<Record<string, string>>;
+        return r.json().then(parseFilmIndex);
       })
       .then((index) => {
         console.log(
@@ -32,7 +58,7 @@ function getIndex(): Promise<Record<string, string>> {
       })
       .catch((err) => {
         console.error('[layered-cinema] Film index fetch error:', err);
-        return {} as Record<string, string>;
+        return Object.create(null) as Record<string, string>;
       });
   }
   return indexFetch;
