@@ -20,10 +20,12 @@ export const LinkSchema = z.object({
   type: z.enum(['press', 'article', 'social', 'other']).optional(),
 });
 
+export const KEBAB_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
 const kebab = z
   .string()
   .regex(
-    /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+    KEBAB_RE,
     'Must be lowercase kebab-case (letters and numbers separated by single hyphens; no leading, trailing, or consecutive hyphens)',
   );
 

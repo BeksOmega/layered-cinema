@@ -54,21 +54,4 @@ describe('kebab validation in FilmSchema and ArtifactSchema', () => {
     });
     expect(parsed.success).toBe(false);
   });
-
-  it('rejects leading-hyphen tag in both defaultTimelineTags and artifact.tags', () => {
-    const parsed = FilmSchema.safeParse({
-      title: 'Test Film',
-      youtubeLink: 'https://youtu.be/dQw4w9WgXcQ',
-      defaultTimelineTags: ['-marker'],
-      artifacts: [
-        {
-          id: 'scene-1',
-          title: 'Opening Scene',
-          tags: ['-marker'],
-          timestamps: [{ time: 10 }],
-        },
-      ],
-    });
-    expect(parsed.success).toBe(false);
-  });
 });

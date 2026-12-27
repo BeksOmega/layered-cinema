@@ -7,14 +7,6 @@ interface ArtifactEvent extends TimelineEvent {
   artifactIndex: number;
 }
 
-export function formatTag(tag: string): string {
-  return tag
-    .split('-')
-    .filter(Boolean)
-    .map((w) => w[0].toUpperCase() + w.slice(1))
-    .join(' ');
-}
-
 export default function App() {
   const [cinemaOn, setCinemaOn] = useState(
     () => document.documentElement.dataset.layeredCinema === 'on',
@@ -99,6 +91,10 @@ export default function App() {
         artifactIndex,
       }));
     });
+  }
+
+  function formatTag(tag: string): string {
+    return tag.split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
   }
 
   const timelines =
