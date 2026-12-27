@@ -29,7 +29,6 @@ const YOUTUBE_ALLOWED_HOSTS = new Set([
 const ALLOWED_FILE_STATUSES = new Set(['added', 'modified']);
 
 const BLOCKED_LINK_HOSTS = new Set([
-  'localhost',
   'bit.ly',
   'tinyurl.com',
   't.co',
@@ -77,6 +76,7 @@ function isDisallowedHost(hostname: string): boolean {
   if (
     !lower ||
     lower === 'localhost' ||
+    lower.endsWith('.localhost') ||
     lower.endsWith('.local') ||
     lower.endsWith('.internal')
   ) {
@@ -133,7 +133,7 @@ export function validateSafeUrl(
     return null;
   }
 
-  if (BLOCKED_LINK_HOSTS.has(host)) {
+  if (BLOCKED_LINK_HOSTS.has(host.replace(/^www\./, ''))) {
     return `URL shortener or blocked domain "${host}" is not allowed`;
   }
 

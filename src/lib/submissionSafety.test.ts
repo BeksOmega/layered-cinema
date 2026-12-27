@@ -75,12 +75,19 @@ describe('validateSafeUrl', () => {
     expect(validateSafeUrl('https://localhost/test')).toContain(
       'Disallowed host',
     );
+    expect(validateSafeUrl('https://app.localhost/test')).toContain(
+      'Disallowed host',
+    );
     expect(validateSafeUrl('https://127.0.0.1/test')).toContain(
       'Disallowed host',
     );
     expect(validateSafeUrl('https://[::1]/test')).toContain('Disallowed host');
     expect(validateSafeUrl('https://bit.ly/abc123')).toContain('shortener');
     expect(validateSafeUrl('https://bit.ly./abc123')).toContain('shortener');
+    expect(validateSafeUrl('https://www.bit.ly/abc123')).toContain('shortener');
+    expect(validateSafeUrl('https://www.tinyurl.com/abc123')).toContain(
+      'shortener',
+    );
   });
 
   it('enforces YouTube hosts when requireYoutubeHost is true', () => {
