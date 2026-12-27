@@ -354,17 +354,24 @@ export default function Details({
 
   const hasMedia = media.length > 0;
   const hasMultiple = media.length > 1;
-  const currentItem = hasMedia ? media[currentIndex] : null;
+  const clampedIndex = hasMedia ? Math.min(currentIndex, media.length - 1) : 0;
+  const currentItem = hasMedia ? media[clampedIndex] : null;
   const paragraphs = description.split('\n\n').filter(Boolean);
 
   function handlePrev(e: React.MouseEvent) {
     e.stopPropagation();
-    setCurrentIndex((i) => (i - 1 + media.length) % media.length);
+    setCurrentIndex((i) => {
+      const safe = Math.min(i, media.length - 1);
+      return (safe - 1 + media.length) % media.length;
+    });
   }
 
   function handleNext(e: React.MouseEvent) {
     e.stopPropagation();
-    setCurrentIndex((i) => (i + 1) % media.length);
+    setCurrentIndex((i) => {
+      const safe = Math.min(i, media.length - 1);
+      return (safe + 1) % media.length;
+    });
   }
 
   return (
@@ -402,14 +409,14 @@ export default function Details({
         >
           {currentItem.type === 'image' ? (
             <img
-              key={currentIndex}
+              key={clampedIndex}
               src={currentItem.url}
               alt={currentItem.alt ?? ''}
               className="w-full h-full object-contain"
             />
           ) : (
             <YouTubeEmbed
-              key={currentIndex}
+              key={clampedIndex}
               videoId={currentItem.videoId}
               start={currentItem.start}
               end={currentItem.end}
@@ -492,11 +499,11 @@ export default function Details({
                     aria-label={`Go to item ${i + 1}`}
                     className="p-0 rounded-full hover:bg-transparent transition-all duration-200"
                     style={{
-                      width: i === currentIndex ? '20px' : '6px',
+                      width: i === clampedIndex ? '20px' : '6px',
                       height: '6px',
                       minWidth: 0,
                       background:
-                        i === currentIndex
+                        i === clampedIndex
                           ? 'var(--color-brick-red-700)'
                           : 'rgba(255,255,255,0.35)',
                     }}
