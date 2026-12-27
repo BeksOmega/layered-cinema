@@ -39,9 +39,8 @@ export default defineConfig(({ mode }) => {
       ...(isStorybook ? [] : [crx({ manifest: resolvedManifest })]),
     ],
     server: {
-      headers: {
-        'Access-Control-Allow-Origin': '*',
-      },
+      // The CRXJS dev service worker fetches modules from the dev server.
+      cors: { origin: /^chrome-extension:\/\// },
     },
     resolve: {
       alias: {
