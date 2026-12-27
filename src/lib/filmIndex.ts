@@ -1,10 +1,36 @@
 import JSON5 from 'json5';
 import { resolveDataBaseUrl } from './dataConfig';
-import { type Film, FilmSchema } from './schema';
+import { type Film, FilmSchema, SAFE_FILM_FILENAME_RE } from './schema';
 
 const DATA_BASE_URL = resolveDataBaseUrl(import.meta.env.VITE_DATA_BASE_URL);
 
 let indexFetch: Promise<Record<string, string>> | null = null;
+
+function isSafeFilmFilename(value: unknown): value is string {
+  return typeof value === 'string' && SAFE_FILM_FILENAME_RE.test(value);
+}
+
+function parseFilmIndex(raw: unknown): Record<string, string> {
+  const validated: Record<string, string> = Object.create(null);
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    console.error('[layered-cinema] Film index is not a plain object:', raw);
+    return validated;
+  }
+
+  for (const [videoId, filename] of Object.entries(raw)) {
+    if (!isSafeFilmFilename(filename)) {
+      console.error(
+        '[layered-cinema] Ignoring invalid film index entry:',
+        videoId,
+        filename,
+      );
+      continue;
+    }
+    validated[videoId] = filename;
+  }
+
+  return validated;
+}
 
 function getIndex(): Promise<Record<string, string>> {
   if (!indexFetch) {
@@ -13,18 +39,26 @@ function getIndex(): Promise<Record<string, string>> {
     indexFetch = fetch(url)
       .then((r) => {
         if (!r.ok) {
-          console.error('[layered-cinema] Film index fetch failed:', r.status, r.statusText);
-          return {} as Record<string, string>;
+          console.error(
+            '[layered-cinema] Film index fetch failed:',
+            r.status,
+            r.statusText,
+          );
+          return Object.create(null) as Record<string, string>;
         }
-        return r.json() as Promise<Record<string, string>>;
+        return r.json().then(parseFilmIndex);
       })
       .then((index) => {
-        console.log('[layered-cinema] Film index loaded, entries:', Object.keys(index).length, index);
+        console.log(
+          '[layered-cinema] Film index loaded, entries:',
+          Object.keys(index).length,
+          index,
+        );
         return index;
       })
       .catch((err) => {
         console.error('[layered-cinema] Film index fetch error:', err);
-        return {} as Record<string, string>;
+        return Object.create(null) as Record<string, string>;
       });
   }
   return indexFetch;
@@ -56,16 +90,31 @@ export async function getFilmData(videoId: string): Promise<Film | null> {
   try {
     const res = await fetch(url);
     if (!res.ok) {
-      console.error('[layered-cinema] getFilmData: fetch failed', res.status, res.statusText, url);
+      console.error(
+        '[layered-cinema] getFilmData: fetch failed',
+        res.status,
+        res.statusText,
+        url,
+      );
       return null;
     }
     const json = JSON5.parse(await res.text());
     const result = FilmSchema.safeParse(json);
     if (!result.success) {
-      console.error('[layered-cinema] getFilmData: schema validation failed for', videoId, result.error.issues);
+      console.error(
+        '[layered-cinema] getFilmData: schema validation failed for',
+        videoId,
+        result.error.issues,
+      );
       return null;
     }
-    console.log('[layered-cinema] getFilmData: loaded film', result.data.title, 'with', result.data.artifacts.length, 'artifacts');
+    console.log(
+      '[layered-cinema] getFilmData: loaded film',
+      result.data.title,
+      'with',
+      result.data.artifacts.length,
+      'artifacts',
+    );
     return result.data;
   } catch (err) {
     console.error('[layered-cinema] getFilmData: error fetching', url, err);

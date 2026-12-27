@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+export const SAFE_FILM_FILENAME_RE = /^[a-zA-Z0-9._-]+\.json5$/;
+
 const youtubeLinkSchema = z
   .string()
   .url()
