@@ -1,6 +1,11 @@
 import JSON5 from 'json5';
 import { resolveDataBaseUrl } from './dataConfig';
-import { type Film, FilmSchema, SAFE_FILM_FILENAME_RE } from './schema';
+import {
+  type Film,
+  FilmSchema,
+  extractYoutubeVideoId as parseYoutubeVideoId,
+  SAFE_FILM_FILENAME_RE,
+} from './schema';
 
 const DATA_BASE_URL = resolveDataBaseUrl(import.meta.env.VITE_DATA_BASE_URL);
 
@@ -65,8 +70,7 @@ function getIndex(): Promise<Record<string, string>> {
 }
 
 export function extractYoutubeVideoId(url: string): string | null {
-  const match = url.match(/[?&]v=([\w-]+)/);
-  const videoId = match?.[1] ?? null;
+  const videoId = parseYoutubeVideoId(url);
   console.log('[layered-cinema] extractYoutubeVideoId:', url, '->', videoId);
   return videoId;
 }
