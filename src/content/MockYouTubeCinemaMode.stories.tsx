@@ -1,12 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { useCallback, useState } from 'react';
 import type { Artifact } from '@/lib/schema';
+import { formatTime } from '@/lib/time';
 import { TEST_FILM, TEST_FILM_DURATION } from '@/stories/testFilm';
 import { FilmTimelines } from './App';
 import { CinemaModeToggleView } from './CinemaModeToggle';
 import {
   defaultArtifactsFor,
-  formatTime,
   parseTimeToSeconds,
   SidebarView,
 } from './Sidebar';

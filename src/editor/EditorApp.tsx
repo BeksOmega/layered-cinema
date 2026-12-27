@@ -102,13 +102,23 @@ export function parseFlexibleTime(input: string): number | null {
   return null;
 }
 
-function extractStartParam(url: string): number | undefined {
+export function extractStartParam(url: string): number | undefined {
   try {
     const parsed = new URL(url);
     const t = parsed.searchParams.get('t');
     if (!t) return undefined;
-    const numeric = Number.parseInt(t.replace(/s$/i, ''), 10);
-    return Number.isFinite(numeric) && numeric >= 0 ? numeric : undefined;
+    if (/^\d+s?$/i.test(t)) {
+      return Number.parseInt(t, 10);
+    }
+    const hms = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/i.exec(t);
+    if (hms && (hms[1] || hms[2] || hms[3])) {
+      return (
+        Number(hms[1] ?? 0) * 3600 +
+        Number(hms[2] ?? 0) * 60 +
+        Number(hms[3] ?? 0)
+      );
+    }
+    return undefined;
   } catch {
     return undefined;
   }

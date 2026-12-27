@@ -88,7 +88,9 @@ export async function submitFilmEdit(
     body: JSON.stringify(payload),
   });
 
-  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  const raw = await res.json().catch(() => null);
+  const data =
+    raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   if (!res.ok) {
     const message =
       typeof data.error === 'string'
@@ -97,9 +99,13 @@ export async function submitFilmEdit(
     throw new Error(message);
   }
 
+  if (typeof data.prUrl !== 'string' || typeof data.prNumber !== 'number') {
+    throw new Error('Submission endpoint returned an unexpected response');
+  }
+
   return {
-    prUrl: String(data.prUrl ?? ''),
-    prNumber: Number(data.prNumber ?? 0),
+    prUrl: data.prUrl,
+    prNumber: data.prNumber,
     branch: String(data.branch ?? ''),
     path: String(data.path ?? ''),
   };

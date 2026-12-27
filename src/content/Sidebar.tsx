@@ -5,8 +5,6 @@ import { formatTime } from '@/lib/time';
 import CinemaModeToggle from './CinemaModeToggle';
 import Details from './components/Details';
 
-export { formatTime };
-
 export function defaultArtifactsFor(film: Film): Artifact[] {
   const seen = new Set<string>();
   const result: Artifact[] = [];

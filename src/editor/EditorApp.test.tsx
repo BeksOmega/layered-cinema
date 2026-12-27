@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Film } from '@/lib/schema';
-import { fetchFilmByFilename, fetchFilmCatalog } from './api';
-import EditorApp, { parseFlexibleTime } from './EditorApp';
+import { fetchFilmByFilename, fetchFilmCatalog, submitFilmEdit } from './api';
+import EditorApp, { extractStartParam, parseFlexibleTime } from './EditorApp';
 
 const sampleFilm: Film = {
   title: 'Spirited Away',
@@ -33,6 +33,25 @@ describe('parseFlexibleTime', () => {
     expect(parseFlexibleTime('1:02:05')).toBe(3725);
     expect(parseFlexibleTime('142')).toBe(142);
     expect(parseFlexibleTime('bad')).toBeNull();
+  });
+});
+
+describe('extractStartParam', () => {
+  it('parses plain seconds and YouTube h/m/s formats and rejects malformed values', () => {
+    expect(extractStartParam('https://youtu.be/ByXuk9QqQkk?t=90')).toBe(90);
+    expect(extractStartParam('https://youtu.be/ByXuk9QqQkk?t=90s')).toBe(90);
+    expect(extractStartParam('https://youtu.be/ByXuk9QqQkk?t=1m30s')).toBe(90);
+    expect(extractStartParam('https://youtu.be/ByXuk9QqQkk?t=1h2m3s')).toBe(
+      3723,
+    );
+    expect(extractStartParam('https://youtu.be/ByXuk9QqQkk?t=2m')).toBe(120);
+    expect(
+      extractStartParam('https://youtu.be/ByXuk9QqQkk?t=1m30sfoo'),
+    ).toBeUndefined();
+    expect(
+      extractStartParam('https://youtu.be/ByXuk9QqQkk?t=abc'),
+    ).toBeUndefined();
+    expect(extractStartParam('not-a-url')).toBeUndefined();
   });
 });
 
@@ -543,5 +562,45 @@ describe('editor api catalog validation', () => {
       fetchFilmByFilename('../evil.json5', 'https://example.com', mockFetch),
     ).rejects.toThrow(/Invalid film filename/);
     expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it('throws when submitFilmEdit receives a 200 with non-JSON or incomplete JSON', async () => {
+    const nonJsonFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => {
+        throw new SyntaxError('Unexpected token <');
+      },
+    }) as unknown as typeof fetch;
+
+    await expect(
+      submitFilmEdit(
+        {
+          slug: 'spirited-away',
+          film: sampleFilm,
+          turnstileToken: '',
+        },
+        'https://worker.example.com',
+        nonJsonFetch,
+      ),
+    ).rejects.toThrow('Submission endpoint returned an unexpected response');
+
+    const incompleteFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ prUrl: 'https://github.com/org/repo/pull/1' }),
+    }) as unknown as typeof fetch;
+
+    await expect(
+      submitFilmEdit(
+        {
+          slug: 'spirited-away',
+          film: sampleFilm,
+          turnstileToken: '',
+        },
+        'https://worker.example.com',
+        incompleteFetch,
+      ),
+    ).rejects.toThrow('Submission endpoint returned an unexpected response');
   });
 });
