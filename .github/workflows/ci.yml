@@ -37,6 +37,3 @@ jobs:
 
       - name: Unit tests
         run: pnpm test:run
-
-      - name: Build Storybook
-        run: pnpm build-storybook
