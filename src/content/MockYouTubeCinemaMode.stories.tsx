@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import type { Artifact } from '@/lib/schema';
 import { TEST_FILM, TEST_FILM_DURATION } from '@/stories/testFilm';
 import { FilmTimelines } from './App';
+import { CinemaModeToggleView } from './CinemaModeToggle';
 import {
   defaultArtifactsFor,
   formatTime,
@@ -134,9 +135,14 @@ function MockYouTubeCinemaMode({
         {/* Secondary column: Sidebar + mock recommendations */}
         <aside className="w-[380px] shrink-0">
           <SidebarView
+            toggle={
+              <CinemaModeToggleView
+                cinemaOn={cinemaOn}
+                onToggle={handleToggleCinema}
+              />
+            }
             cinemaOn={cinemaOn}
             artifacts={artifacts}
-            onToggleCinema={handleToggleCinema}
             onTimestampClick={handleTimestampClick}
           />
 

@@ -45,9 +45,9 @@ describe('SidebarView', () => {
 
     render(
       <SidebarView
+        toggle={<CinemaModeToggleView cinemaOn onToggle={vi.fn()} />}
         cinemaOn
         artifacts={defaultArtifactsFor(TEST_FILM)}
-        onToggleCinema={vi.fn()}
         onTimestampClick={vi.fn()}
       />,
     );
@@ -66,9 +66,11 @@ describe('SidebarView', () => {
 
     render(
       <SidebarView
+        toggle={
+          <CinemaModeToggleView cinemaOn={false} onToggle={onToggleCinema} />
+        }
         cinemaOn={false}
         artifacts={defaultArtifactsFor(TEST_FILM)}
-        onToggleCinema={onToggleCinema}
         onTimestampClick={vi.fn()}
       />,
     );
@@ -85,9 +87,9 @@ describe('SidebarView', () => {
 
     render(
       <SidebarView
+        toggle={<CinemaModeToggleView cinemaOn onToggle={vi.fn()} />}
         cinemaOn
         artifacts={[TEST_FILM.artifacts[0]]}
-        onToggleCinema={vi.fn()}
         onTimestampClick={onTimestampClick}
       />,
     );

@@ -152,7 +152,7 @@ export default function App() {
     );
   }, []);
 
-  if (!cinemaOn || !film || film.artifacts.length === 0) return null;
+  if (!cinemaOn || !film) return null;
 
   return (
     <div

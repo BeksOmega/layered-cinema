@@ -2,11 +2,14 @@ import type { Meta, StoryObj } from '@storybook/react';
 import { fn } from '@storybook/test';
 import { useEffect, useState } from 'react';
 import { TEST_FILM } from '@/stories/testFilm';
+import { CinemaModeToggleView } from './CinemaModeToggle';
 import {
   defaultArtifactsFor,
   SidebarView,
   type SidebarViewProps,
 } from './Sidebar';
+
+const onToggleCinema = fn();
 
 const meta = {
   title: 'Content/Sidebar',
@@ -27,8 +30,11 @@ const meta = {
       </div>
     ),
   ],
+  argTypes: {
+    toggle: { control: false },
+  },
   args: {
-    onToggleCinema: fn(),
+    toggle: null,
     onTimestampClick: fn(),
   },
   tags: ['autodocs'],
@@ -47,11 +53,16 @@ function InteractiveSidebar(props: SidebarViewProps) {
   return (
     <SidebarView
       {...props}
+      toggle={
+        <CinemaModeToggleView
+          cinemaOn={cinemaOn}
+          onToggle={(next) => {
+            setCinemaOn(next);
+            onToggleCinema(next);
+          }}
+        />
+      }
       cinemaOn={cinemaOn}
-      onToggleCinema={(next) => {
-        setCinemaOn(next);
-        props.onToggleCinema(next);
-      }}
     />
   );
 }

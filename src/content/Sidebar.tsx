@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
-import CinemaModeToggle, { CinemaModeToggleView } from './CinemaModeToggle';
+import { useState, useEffect, useCallback, type ReactNode } from 'react';
+import CinemaModeToggle from './CinemaModeToggle';
 import Details from './components/Details';
 import { getFilmData } from '@/lib/filmIndex';
 import type { Film, Artifact } from '@/lib/schema';
@@ -32,52 +32,34 @@ export function parseTimeToSeconds(time: string): number {
     : parts[0] * 60 + parts[1];
 }
 
-function ArtifactList({
-  artifacts,
-  onTimestampClick,
-}: {
-  artifacts: Artifact[];
-  onTimestampClick: (ts: { time: string }) => void;
-}) {
-  return (
-    <>
-      {artifacts.map((artifact) => (
-        <Details
-          key={artifact.id}
-          inline
-          title={artifact.title}
-          description={artifact.description ?? ''}
-          timestamps={artifact.timestamps.map((ts) => ({ time: formatTime(ts.time) }))}
-          tags={artifact.tags}
-          onTimestampClick={onTimestampClick}
-        />
-      ))}
-    </>
-  );
-}
-
 export interface SidebarViewProps {
+  toggle: ReactNode;
   cinemaOn: boolean;
   artifacts: Artifact[];
-  onToggleCinema: (checked: boolean) => void;
   onTimestampClick: (timestamp: { time: string }) => void;
 }
 
 export function SidebarView({
+  toggle,
   cinemaOn,
   artifacts,
-  onToggleCinema,
   onTimestampClick,
 }: SidebarViewProps) {
   return (
     <div>
-      <CinemaModeToggleView cinemaOn={cinemaOn} onToggle={onToggleCinema} />
-      {cinemaOn && (
-        <ArtifactList
-          artifacts={artifacts}
-          onTimestampClick={onTimestampClick}
-        />
-      )}
+      {toggle}
+      {cinemaOn &&
+        artifacts.map((artifact) => (
+          <Details
+            key={artifact.id}
+            inline
+            title={artifact.title}
+            description={artifact.description ?? ''}
+            timestamps={artifact.timestamps.map((ts) => ({ time: formatTime(ts.time) }))}
+            tags={artifact.tags}
+            onTimestampClick={onTimestampClick}
+          />
+        ))}
     </div>
   );
 }
@@ -143,14 +125,11 @@ export default function Sidebar({ videoId }: Props) {
   }, []);
 
   return (
-    <div>
-      <CinemaModeToggle videoId={videoId} />
-      {cinemaOn && (
-        <ArtifactList
-          artifacts={artifacts}
-          onTimestampClick={handleTimestampClick}
-        />
-      )}
-    </div>
+    <SidebarView
+      toggle={<CinemaModeToggle videoId={videoId} />}
+      cinemaOn={cinemaOn}
+      artifacts={artifacts}
+      onTimestampClick={handleTimestampClick}
+    />
   );
 }
