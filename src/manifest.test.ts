@@ -27,6 +27,26 @@ describe('extension manifest permissions', () => {
     });
   });
 
+  it('appends custom preview origin while keeping production manifest scoped during build', () => {
+    const previewManifest = createManifest(
+      'build',
+      'https://pr-30.layered-cinema-data.pages.dev/',
+    );
+    expect(previewManifest).toMatchObject({
+      host_permissions: [
+        'https://beksomega.github.io/layered-cinema/*',
+        'https://pr-30.layered-cinema-data.pages.dev/*',
+      ],
+      content_scripts: [
+        expect.objectContaining({
+          matches: ['https://www.youtube.com/*'],
+        }),
+      ],
+    });
+    expect('permissions' in previewManifest).toBe(false);
+    expect('background' in previewManifest).toBe(false);
+  });
+
   it('produces a scoped production dist/manifest.json without tabs or background', async () => {
     const outDir = mkdtempSync(join(tmpdir(), 'layered-cinema-manifest-'));
 

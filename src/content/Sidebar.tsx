@@ -1,10 +1,10 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, type ReactNode } from 'react';
 import CinemaModeToggle from './CinemaModeToggle';
 import Details from './components/Details';
 import { getFilmData } from '@/lib/filmIndex';
 import type { Film, Artifact } from '@/lib/schema';
 
-function defaultArtifactsFor(film: Film): Artifact[] {
+export function defaultArtifactsFor(film: Film): Artifact[] {
   const seen = new Set<string>();
   const result: Artifact[] = [];
   for (const tag of film.defaultTimelineTags) {
@@ -17,12 +17,51 @@ function defaultArtifactsFor(film: Film): Artifact[] {
   return result;
 }
 
-function formatTime(seconds: number): string {
+export function formatTime(seconds: number): string {
   const h = Math.floor(seconds / 3600);
   const m = Math.floor((seconds % 3600) / 60);
   const s = Math.floor(seconds % 60);
   if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+export function parseTimeToSeconds(time: string): number {
+  const parts = time.split(':').map(Number);
+  return parts.length === 3
+    ? parts[0] * 3600 + parts[1] * 60 + parts[2]
+    : parts[0] * 60 + parts[1];
+}
+
+export interface SidebarViewProps {
+  toggle: ReactNode;
+  cinemaOn: boolean;
+  artifacts: Artifact[];
+  onTimestampClick: (timestamp: { time: string }) => void;
+}
+
+export function SidebarView({
+  toggle,
+  cinemaOn,
+  artifacts,
+  onTimestampClick,
+}: SidebarViewProps) {
+  return (
+    <div>
+      {toggle}
+      {cinemaOn &&
+        artifacts.map((artifact) => (
+          <Details
+            key={artifact.id}
+            inline
+            title={artifact.title}
+            description={artifact.description ?? ''}
+            timestamps={artifact.timestamps.map((ts) => ({ time: formatTime(ts.time) }))}
+            tags={artifact.tags}
+            onTimestampClick={onTimestampClick}
+          />
+        ))}
+    </div>
+  );
 }
 
 interface Props {
@@ -80,30 +119,17 @@ export default function Sidebar({ videoId }: Props) {
   }, [film]);
 
   const handleTimestampClick = useCallback((ts: { time: string }) => {
-    const parts = ts.time.split(':').map(Number);
-    const seconds =
-      parts.length === 3
-        ? parts[0] * 3600 + parts[1] * 60 + parts[2]
-        : parts[0] * 60 + parts[1];
+    const seconds = parseTimeToSeconds(ts.time);
     const video = document.querySelector('video');
     if (video) video.currentTime = seconds;
   }, []);
 
   return (
-    <div>
-      <CinemaModeToggle videoId={videoId} />
-      {cinemaOn &&
-        artifacts.map((artifact) => (
-          <Details
-            key={artifact.id}
-            inline
-            title={artifact.title}
-            description={artifact.description ?? ''}
-            timestamps={artifact.timestamps.map((ts) => ({ time: formatTime(ts.time) }))}
-            tags={artifact.tags}
-            onTimestampClick={handleTimestampClick}
-          />
-        ))}
-    </div>
+    <SidebarView
+      toggle={<CinemaModeToggle videoId={videoId} />}
+      cinemaOn={cinemaOn}
+      artifacts={artifacts}
+      onTimestampClick={handleTimestampClick}
+    />
   );
 }
