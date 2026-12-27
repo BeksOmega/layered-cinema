@@ -2,7 +2,7 @@ import { useState, useRef, KeyboardEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import YouTubeEmbed from './YouTubeEmbed';
-import type { Artifact, Video, Link } from '@/lib/schema';
+import { KEBAB_RE, type Artifact, type Video, type Link } from '@/lib/schema';
 
 export type MediaItem =
   | { type: 'image'; url: string; alt?: string }
@@ -202,8 +202,6 @@ function EditableLinkRow({ link, onChange, onRemove }: EditableLinkRowProps) {
   );
 }
 
-const KEBAB_RE = /^[a-z0-9-]+$/;
-
 export default function Details({
   title,
   description,
@@ -267,7 +265,9 @@ export default function Details({
     const value = tagInput.trim();
     if (!value) return;
     if (!KEBAB_RE.test(value)) {
-      setTagError('Lowercase letters, numbers and hyphens only');
+      setTagError(
+        'Lowercase letters and numbers separated by single hyphens (e.g. behind-the-scenes)',
+      );
       return;
     }
     if (editTags.includes(value)) {
