@@ -29,7 +29,6 @@ const YOUTUBE_ALLOWED_HOSTS = new Set([
 const ALLOWED_FILE_STATUSES = new Set(['added', 'modified']);
 
 const BLOCKED_LINK_HOSTS = new Set([
-  'localhost',
   'bit.ly',
   'tinyurl.com',
   't.co',
@@ -77,6 +76,7 @@ function isDisallowedHost(hostname: string): boolean {
   if (
     !lower ||
     lower === 'localhost' ||
+    lower.endsWith('.localhost') ||
     lower.endsWith('.local') ||
     lower.endsWith('.internal')
   ) {
@@ -133,60 +133,11 @@ export function validateSafeUrl(
     return null;
   }
 
-  if (BLOCKED_LINK_HOSTS.has(host)) {
+  if (BLOCKED_LINK_HOSTS.has(host.replace(/^www\./, ''))) {
     return `URL shortener or blocked domain "${host}" is not allowed`;
   }
 
   return null;
-}
-
-/**
- * Converts a title into a valid lowercase kebab-case slug.
- */
-export function slugifyTitle(input: string): string {
-  return input
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, MAX_SLUG_LENGTH)
-    .replace(/-+$/, '');
-}
-
-/**
- * Normalizes a YouTube watch or share URL into a `https://youtu.be/<ID>` share link
- * (preserving start timestamp `t` if present), or returns the original string if unrecognized.
- */
-export function normalizeYoutubeShortLink(rawUrl: string): string {
-  const trimmed = rawUrl.trim();
-  if (!trimmed) return trimmed;
-  try {
-    const parsed = new URL(trimmed);
-    const host = parsed.hostname.toLowerCase().replace(/\.$/, '');
-    let videoId: string | null = null;
-    if (host === YOUTUBE_SHORT_HOST) {
-      videoId = parsed.pathname.replace(/^\/+/, '').split('/')[0] || null;
-    } else if (YOUTUBE_WATCH_HOSTS.has(host)) {
-      if (parsed.pathname === '/watch') {
-        videoId = parsed.searchParams.get('v');
-      } else if (parsed.pathname.startsWith('/embed/')) {
-        videoId = parsed.pathname.slice('/embed/'.length).split('/')[0] || null;
-      } else if (parsed.pathname.startsWith('/shorts/')) {
-        videoId =
-          parsed.pathname.slice('/shorts/'.length).split('/')[0] || null;
-      }
-    }
-    if (!videoId || !/^[\w-]+$/.test(videoId)) {
-      return trimmed;
-    }
-    const t = parsed.searchParams.get('t');
-    return t
-      ? `https://youtu.be/${videoId}?t=${encodeURIComponent(t)}`
-      : `https://youtu.be/${videoId}`;
-  } catch {
-    return trimmed;
-  }
 }
 
 /**
@@ -202,10 +153,6 @@ export function validateSlug(slug: string): string | null {
   if (!KEBAB_RE.test(slug)) {
     return 'Slug must be lowercase kebab-case (e.g. my-film)';
   }
-  const fullPath = `data/${slug}.json5`;
-  if (!DATA_FILE_PATH_RE.test(fullPath)) {
-    return 'Slug produces an invalid data file path';
-  }
   return null;
 }
 
@@ -217,7 +164,7 @@ export function serializeFilmJson5(film: Film): string {
 }
 
 /**
- * Full shared validation for film submissions (used in browser editor, Worker, and CI auto-merge).
+ * Full validation for film submissions.
  */
 export function validateSubmissionSafety(
   rawFilm: unknown,
