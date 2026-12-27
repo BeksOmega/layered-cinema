@@ -4,6 +4,32 @@ import { Switch } from '@/components/ui/switch';
 
 const STORAGE_KEY_PREFIX = 'layered-cinema:';
 
+export interface CinemaModeToggleViewProps {
+  cinemaOn: boolean;
+  onToggle: (checked: boolean) => void;
+}
+
+export function CinemaModeToggleView({
+  cinemaOn,
+  onToggle,
+}: CinemaModeToggleViewProps) {
+  return (
+    <div className="flex items-center justify-between pb-4">
+      <label
+        htmlFor="cinema-mode-switch"
+        className="text-[14px] font-medium cursor-pointer select-none"
+      >
+        Cinema Mode
+      </label>
+      <Switch
+        id="cinema-mode-switch"
+        checked={cinemaOn}
+        onCheckedChange={onToggle}
+      />
+    </div>
+  );
+}
+
 interface Props {
   videoId: string;
 }
@@ -30,19 +56,5 @@ export default function CinemaModeToggle({ videoId }: Props) {
     setCinemaOn(checked);
   }
 
-  return (
-    <div className="flex items-center justify-between pb-4">
-      <label
-        htmlFor="cinema-mode-switch"
-        className="text-[14px] font-medium cursor-pointer select-none"
-      >
-        Cinema Mode
-      </label>
-      <Switch
-        id="cinema-mode-switch"
-        checked={cinemaOn}
-        onCheckedChange={handleToggle}
-      />
-    </div>
-  );
+  return <CinemaModeToggleView cinemaOn={cinemaOn} onToggle={handleToggle} />;
 }
