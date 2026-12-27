@@ -3,7 +3,7 @@
   "name": "Layered Cinema",
   "version": "0.1.0",
   "description": "Injects content into YouTube",
-  "host_permissions": ["https://beksomega.github.io/layered-cinema/*"],
+  "host_permissions": ["https://beksomega.github.io/*"],
   "content_scripts": [
     {
       "matches": ["https://www.youtube.com/*"],

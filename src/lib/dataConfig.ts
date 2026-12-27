@@ -59,20 +59,14 @@ export function buildManifest<T extends { host_permissions?: string[] }>(
   baseManifest: T,
   rawDataBaseUrl?: string,
 ): T {
-  const basePermissions = [...(baseManifest.host_permissions ?? [])];
-  const validatedUrl = validateDataBaseUrl(rawDataBaseUrl);
-
-  if (!validatedUrl || validatedUrl === DEFAULT_DATA_BASE_URL) {
-    return {
-      ...baseManifest,
-      host_permissions: basePermissions,
-    };
-  }
-
-  const originPattern = getHostPermissionPattern(validatedUrl);
+  const originPattern = getHostPermissionPattern(
+    resolveDataBaseUrl(rawDataBaseUrl),
+  );
 
   return {
     ...baseManifest,
-    host_permissions: [...new Set([...basePermissions, originPattern])],
+    host_permissions: [
+      ...new Set([...(baseManifest.host_permissions ?? []), originPattern]),
+    ],
   };
 }

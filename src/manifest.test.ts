@@ -11,7 +11,7 @@ describe('extension manifest permissions', () => {
         service_worker: 'src/background/index.ts',
         type: 'module',
       },
-      host_permissions: ['https://beksomega.github.io/layered-cinema/*'],
+      host_permissions: ['https://beksomega.github.io/*'],
       content_scripts: [
         expect.objectContaining({
           matches: ['https://www.youtube.com/*'],
@@ -25,7 +25,7 @@ describe('extension manifest permissions', () => {
     expect(prodManifest).not.toHaveProperty('permissions');
     expect(prodManifest).not.toHaveProperty('background');
     expect(prodManifest).toMatchObject({
-      host_permissions: ['https://beksomega.github.io/layered-cinema/*'],
+      host_permissions: ['https://beksomega.github.io/*'],
       content_scripts: [
         expect.objectContaining({
           matches: ['https://www.youtube.com/*'],
@@ -43,7 +43,7 @@ describe('extension manifest permissions', () => {
     expect(previewManifest).not.toHaveProperty('background');
     expect(previewManifest).toMatchObject({
       host_permissions: [
-        'https://beksomega.github.io/layered-cinema/*',
+        'https://beksomega.github.io/*',
         'https://pr-30.layered-cinema-data.pages.dev/*',
       ],
       content_scripts: [
