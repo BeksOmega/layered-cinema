@@ -7,6 +7,7 @@ on:
       - 'data/*.json5'
       - 'scripts/build-index.ts'
       - 'src/lib/schema.ts'
+      - '.github/workflows/deploy-data.yml'
   workflow_dispatch:
 
 permissions:
@@ -43,6 +44,7 @@ jobs:
           branch: gh-pages
           folder: data
           clean: true
+          force: false
           clean-exclude: |
             pr-preview
             pr-preview/**
