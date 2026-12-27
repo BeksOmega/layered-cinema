@@ -1,8 +1,8 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { getFilmData } from '@/lib/filmIndex';
+import type { Artifact, Film } from '@/lib/schema';
 import CinemaModeToggle from './CinemaModeToggle';
 import Details from './components/Details';
-import { getFilmData } from '@/lib/filmIndex';
-import type { Film, Artifact } from '@/lib/schema';
 
 function defaultArtifactsFor(film: Film): Artifact[] {
   const seen = new Set<string>();
@@ -21,7 +21,8 @@ function formatTime(seconds: number): string {
   const h = Math.floor(seconds / 3600);
   const m = Math.floor((seconds % 3600) / 60);
   const s = Math.floor(seconds % 60);
-  if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  if (h > 0)
+    return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
@@ -66,7 +67,8 @@ export default function Sidebar({ videoId }: Props) {
 
   useEffect(() => {
     const handler = (e: Event) => {
-      const { artifactIndex } = (e as CustomEvent<{ artifactIndex: number }>).detail;
+      const { artifactIndex } = (e as CustomEvent<{ artifactIndex: number }>)
+        .detail;
       const clicked = film?.artifacts[artifactIndex];
       if (!clicked) return;
       setArtifacts((prev) =>
@@ -76,7 +78,8 @@ export default function Sidebar({ videoId }: Props) {
       );
     };
     document.addEventListener('layered-cinema:artifact-select', handler);
-    return () => document.removeEventListener('layered-cinema:artifact-select', handler);
+    return () =>
+      document.removeEventListener('layered-cinema:artifact-select', handler);
   }, [film]);
 
   const handleTimestampClick = useCallback((ts: { time: string }) => {
@@ -99,7 +102,9 @@ export default function Sidebar({ videoId }: Props) {
             inline
             title={artifact.title}
             description={artifact.description ?? ''}
-            timestamps={artifact.timestamps.map((ts) => ({ time: formatTime(ts.time) }))}
+            timestamps={artifact.timestamps.map((ts) => ({
+              time: formatTime(ts.time),
+            }))}
             tags={artifact.tags}
             onTimestampClick={handleTimestampClick}
           />

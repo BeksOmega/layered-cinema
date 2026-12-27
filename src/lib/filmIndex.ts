@@ -1,5 +1,5 @@
 import JSON5 from 'json5';
-import { FilmSchema, type Film } from './schema';
+import { type Film, FilmSchema } from './schema';
 
 const DATA_BASE_URL = 'https://beksomega.github.io/layered-cinema';
 
@@ -12,13 +12,21 @@ function getIndex(): Promise<Record<string, string>> {
     indexFetch = fetch(url)
       .then((r) => {
         if (!r.ok) {
-          console.error('[layered-cinema] Film index fetch failed:', r.status, r.statusText);
+          console.error(
+            '[layered-cinema] Film index fetch failed:',
+            r.status,
+            r.statusText,
+          );
           return {} as Record<string, string>;
         }
         return r.json() as Promise<Record<string, string>>;
       })
       .then((index) => {
-        console.log('[layered-cinema] Film index loaded, entries:', Object.keys(index).length, index);
+        console.log(
+          '[layered-cinema] Film index loaded, entries:',
+          Object.keys(index).length,
+          index,
+        );
         return index;
       })
       .catch((err) => {
@@ -55,16 +63,31 @@ export async function getFilmData(videoId: string): Promise<Film | null> {
   try {
     const res = await fetch(url);
     if (!res.ok) {
-      console.error('[layered-cinema] getFilmData: fetch failed', res.status, res.statusText, url);
+      console.error(
+        '[layered-cinema] getFilmData: fetch failed',
+        res.status,
+        res.statusText,
+        url,
+      );
       return null;
     }
     const json = JSON5.parse(await res.text());
     const result = FilmSchema.safeParse(json);
     if (!result.success) {
-      console.error('[layered-cinema] getFilmData: schema validation failed for', videoId, result.error.issues);
+      console.error(
+        '[layered-cinema] getFilmData: schema validation failed for',
+        videoId,
+        result.error.issues,
+      );
       return null;
     }
-    console.log('[layered-cinema] getFilmData: loaded film', result.data.title, 'with', result.data.artifacts.length, 'artifacts');
+    console.log(
+      '[layered-cinema] getFilmData: loaded film',
+      result.data.title,
+      'with',
+      result.data.artifacts.length,
+      'artifacts',
+    );
     return result.data;
   } catch (err) {
     console.error('[layered-cinema] getFilmData: error fetching', url, err);

@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useRef, useState } from 'react';
 
 import { Switch } from '@/components/ui/switch';
 
@@ -17,7 +17,8 @@ export default function CinemaModeToggle({ videoId }: Props) {
   function handleToggle(checked: boolean) {
     if (checked) {
       localStorage.setItem(STORAGE_KEY_PREFIX + videoId, 'on');
-      hadDarkBeforeCinema.current = document.documentElement.hasAttribute('dark');
+      hadDarkBeforeCinema.current =
+        document.documentElement.hasAttribute('dark');
       document.documentElement.setAttribute('dark', '');
     } else {
       localStorage.removeItem(STORAGE_KEY_PREFIX + videoId);
