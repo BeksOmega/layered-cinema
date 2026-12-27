@@ -1,6 +1,7 @@
 import JSON5 from 'json5';
 import { resolveDataBaseUrl } from '@/lib/dataConfig';
-import { type Film, FilmSchema } from '@/lib/schema';
+import { parseFilmIndex } from '@/lib/filmIndex';
+import { type Film, FilmSchema, SAFE_FILM_FILENAME_RE } from '@/lib/schema';
 
 export interface FilmCatalogEntry {
   videoId: string;
@@ -42,7 +43,7 @@ export async function fetchFilmCatalog(
   if (!res.ok) {
     throw new Error(`Failed to fetch film index (${res.status})`);
   }
-  const index = (await res.json()) as Record<string, string>;
+  const index = parseFilmIndex(await res.json());
   return Object.entries(index)
     .map(([videoId, filename]) => ({
       videoId,
@@ -57,6 +58,9 @@ export async function fetchFilmByFilename(
   dataBaseUrl = getEditorDataBaseUrl(),
   fetchImpl: typeof fetch = fetch,
 ): Promise<Film> {
+  if (!SAFE_FILM_FILENAME_RE.test(filename)) {
+    throw new Error(`Invalid film filename: ${filename}`);
+  }
   const res = await fetchImpl(`${dataBaseUrl}/${filename}`);
   if (!res.ok) {
     throw new Error(`Failed to fetch ${filename} (${res.status})`);

@@ -4,7 +4,6 @@ import { Timeline, type TimelineEvent } from '@/components/Timeline/Timeline';
 import { Button } from '@/components/ui/button';
 import Details, { type MediaItem } from '@/content/components/Details';
 import YouTubeEmbed from '@/content/components/YouTubeEmbed';
-import { formatTime } from '@/content/Sidebar';
 import {
   type Artifact,
   extractYoutubeVideoId,
@@ -19,6 +18,7 @@ import {
   slugifyTitle,
   validateSubmissionSafety,
 } from '@/lib/submissionSafety';
+import { formatTime } from '@/lib/time';
 import { cn } from '@/lib/utils';
 import {
   type FilmCatalogEntry,
@@ -43,10 +43,21 @@ export interface EditorAppProps {
   fetchImpl?: typeof fetch;
 }
 
-function createEmptyArtifact(index: number): Artifact {
+interface EditorTimelineEvent extends TimelineEvent {
+  source?: Timestamp;
+  initialStart?: number;
+  initialEnd?: number;
+}
+
+function createEmptyArtifact(existingArtifacts: Artifact[]): Artifact {
+  const usedIds = new Set(existingArtifacts.map((a) => a.id));
+  let n = 1;
+  while (usedIds.has(`artifact-${n}`)) {
+    n += 1;
+  }
   return {
-    id: `artifact-${index + 1}`,
-    title: `Untitled Artifact ${index + 1}`,
+    id: `artifact-${n}`,
+    title: `Untitled Artifact ${n}`,
     description: '',
     tags: [],
     timestamps: [],
@@ -220,13 +231,20 @@ export default function EditorApp({
     }
   }, [film]);
 
-  const timelineEvents: TimelineEvent[] = useMemo(() => {
+  const timelineEvents: EditorTimelineEvent[] = useMemo(() => {
     if (!selectedArtifact) return [];
-    return selectedArtifact.timestamps.map((ts) => ({
-      start: ts.time,
-      end: ts.endTime ?? Math.min(ts.time + 15, effectiveDuration),
-      label: ts.label || `${selectedArtifact.title} (${formatTime(ts.time)})`,
-    }));
+    return selectedArtifact.timestamps.map((ts) => {
+      const start = ts.time;
+      const end = ts.endTime ?? Math.min(ts.time + 15, effectiveDuration);
+      return {
+        start,
+        end,
+        label: ts.label || `${selectedArtifact.title} (${formatTime(ts.time)})`,
+        source: ts,
+        initialStart: start,
+        initialEnd: end,
+      };
+    });
   }, [selectedArtifact, effectiveDuration]);
 
   const artifactMedia: MediaItem[] = useMemo(() => {
@@ -251,25 +269,34 @@ export default function EditorApp({
     return items;
   }, [selectedArtifact]);
 
+  function loadFilm(nextFilm: Film, nextSlug: string, slugIsManual: boolean) {
+    setFilm(nextFilm);
+    setSlug(nextSlug);
+    setSlugManuallyEdited(slugIsManual);
+    setSelectedArtifactIndex(0);
+    setArtifactSwitchNonce((n) => n + 1);
+    setDuration(DEFAULT_DURATION_SECONDS);
+    setCurrentTime(0);
+    setEmbedStart(undefined);
+    setEmbedNonce((n) => n + 1);
+    setDefaultTagInput('');
+    setDefaultTagError('');
+    setSummary('');
+    setSubmitResult(null);
+    setSubmitError(null);
+  }
+
   async function handleSelectExistingFilm(filename: string) {
     if (!filename) return;
     setLoadingFilm(true);
-    setSubmitResult(null);
-    setSubmitError(null);
+    setCatalogError(null);
     try {
       const loaded = await fetchFilmByFilename(
         filename,
         dataBaseUrl,
         fetchImpl,
       );
-      setFilm(loaded);
-      setSlug(filename.replace(/\.json5$/i, ''));
-      setSlugManuallyEdited(true);
-      setSelectedArtifactIndex(0);
-      setArtifactSwitchNonce((n) => n + 1);
-      setCurrentTime(0);
-      setEmbedStart(undefined);
-      setEmbedNonce((n) => n + 1);
+      loadFilm(loaded, filename.replace(/\.json5$/i, ''), true);
     } catch (err) {
       setCatalogError(
         err instanceof Error ? err.message : `Failed to load ${filename}`,
@@ -280,15 +307,7 @@ export default function EditorApp({
   }
 
   function handleNewFilm() {
-    setFilm(createDefaultFilm());
-    setSlug('my-new-film');
-    setSlugManuallyEdited(false);
-    setSelectedArtifactIndex(0);
-    setArtifactSwitchNonce((n) => n + 1);
-    setCurrentTime(0);
-    setEmbedStart(undefined);
-    setSubmitResult(null);
-    setSubmitError(null);
+    loadFilm(createDefaultFilm(), 'my-new-film', false);
   }
 
   function handleFilmTitleChange(nextTitle: string) {
@@ -356,10 +375,18 @@ export default function EditorApp({
 
   function handleTimelineEventsChange(nextEvents: TimelineEvent[]) {
     updateSelectedArtifact((current) => {
-      const nextTimestamps: Timestamp[] = nextEvents.map((ev, idx) => {
-        const start = Math.max(0, Math.round(ev.start));
-        const end = Math.max(start + 1, Math.round(ev.end));
-        const existingLabel = current.timestamps[idx]?.label;
+      const nextTimestamps: Timestamp[] = nextEvents.map((ev) => {
+        const editorEv = ev as EditorTimelineEvent;
+        if (
+          editorEv.source &&
+          editorEv.start === editorEv.initialStart &&
+          editorEv.end === editorEv.initialEnd
+        ) {
+          return editorEv.source;
+        }
+        const start = Math.max(0, Math.round(editorEv.start));
+        const end = Math.max(start + 1, Math.round(editorEv.end));
+        const existingLabel = editorEv.source?.label;
         return {
           time: start,
           endTime: end,
@@ -406,7 +433,7 @@ export default function EditorApp({
   }
 
   function handleAddArtifact() {
-    const nextArtifact = createEmptyArtifact(film.artifacts.length);
+    const nextArtifact = createEmptyArtifact(film.artifacts);
     setFilm((prev) => ({
       ...prev,
       artifacts: [...prev.artifacts, nextArtifact],
@@ -453,11 +480,8 @@ export default function EditorApp({
         );
         return;
       }
-      setFilm(result.data);
       const derived = slugifyTitle(result.data.title);
-      if (derived) setSlug(derived);
-      setSelectedArtifactIndex(0);
-      setArtifactSwitchNonce((n) => n + 1);
+      loadFilm(result.data, derived || 'my-new-film', false);
       setImportError(null);
       setShowImportPanel(false);
       setImportText('');
@@ -549,7 +573,7 @@ export default function EditorApp({
             <select
               aria-label="Load existing film"
               className="rounded-[2px] border border-[#2a2418] bg-[#13110e] px-2.5 py-1.5 text-[12px] text-[#bdb5a2] focus:border-brick-red-700 focus:outline-none"
-              defaultValue=""
+              value=""
               disabled={loadingFilm}
               onChange={(e) => {
                 void handleSelectExistingFilm(e.target.value);
@@ -940,10 +964,14 @@ export default function EditorApp({
                             defaultValue={formatTime(ts.time)}
                             key={`start-${safeSelectedIndex}-${idx}-${ts.time}`}
                             onBlur={(e) => {
+                              if (e.target.value === e.target.defaultValue)
+                                return;
                               const parsed = parseFlexibleTime(e.target.value);
-                              if (parsed !== null) {
-                                handleUpdateTimestamp(idx, { time: parsed });
+                              if (parsed === null) {
+                                e.target.value = e.target.defaultValue;
+                                return;
                               }
+                              handleUpdateTimestamp(idx, { time: parsed });
                             }}
                             placeholder="0:00"
                           />
@@ -958,6 +986,8 @@ export default function EditorApp({
                             }
                             key={`end-${safeSelectedIndex}-${idx}-${ts.endTime ?? 'none'}`}
                             onBlur={(e) => {
+                              if (e.target.value === e.target.defaultValue)
+                                return;
                               if (!e.target.value.trim()) {
                                 handleUpdateTimestamp(idx, {
                                   endTime: undefined,
@@ -965,9 +995,11 @@ export default function EditorApp({
                                 return;
                               }
                               const parsed = parseFlexibleTime(e.target.value);
-                              if (parsed !== null) {
-                                handleUpdateTimestamp(idx, { endTime: parsed });
+                              if (parsed === null) {
+                                e.target.value = e.target.defaultValue;
+                                return;
                               }
+                              handleUpdateTimestamp(idx, { endTime: parsed });
                             }}
                             placeholder="end"
                           />

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Film } from '@/lib/schema';
+import { fetchFilmByFilename, fetchFilmCatalog } from './api';
 import EditorApp, { parseFlexibleTime } from './EditorApp';
 
 const sampleFilm: Film = {
@@ -145,5 +146,322 @@ describe('EditorApp', () => {
       'href',
       'https://github.com/BeksOmega/layered-cinema/pull/99',
     );
+  });
+
+  it('preserves remaining timestamp labels, fractional times, and omitted endTime when deleting an earlier timeline event', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({}),
+    }) as unknown as typeof fetch;
+
+    const twoTimestampFilm: Film = {
+      ...sampleFilm,
+      artifacts: [
+        {
+          ...sampleFilm.artifacts[0],
+          timestamps: [
+            { time: 60, endTime: 120, label: 'First scene' },
+            { time: 240.5, label: 'Second scene' },
+          ],
+        },
+      ],
+    };
+
+    render(
+      <EditorApp
+        initialFilm={twoTimestampFilm}
+        initialSlug="spirited-away"
+        dataBaseUrl="https://example.com"
+        submitApiUrl="https://worker.example.com"
+        turnstileSiteKey=""
+        fetchImpl={mockFetch}
+      />,
+    );
+
+    // Select the first event on the timeline and delete it via keyboard
+    fireEvent.click(screen.getByRole('button', { name: 'First scene' }));
+    fireEvent.keyDown(
+      screen.getByRole('slider', { name: 'Playback timeline' }),
+      { key: 'Delete' },
+    );
+
+    // Only the second timestamp should remain, with its original label, fractional time, and no endTime
+    expect(screen.getByLabelText('Timestamp 1 label')).toHaveValue(
+      'Second scene',
+    );
+    expect(screen.getByLabelText('Timestamp 1 end')).toHaveValue('');
+    expect(
+      screen.queryByLabelText('Timestamp 2 label'),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Preview JSON5' }));
+    expect(screen.getByText(/time: 240\.5/)).toBeInTheDocument();
+    expect(screen.queryByText(/endTime:/)).not.toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(mockFetch).toHaveBeenCalledWith('https://example.com/index.json');
+    });
+  });
+
+  it('resets playhead, submit banner, and slug state on import, and allows re-selecting the same catalog film', async () => {
+    const mockFetch = vi.fn(async (url: string | URL | Request) => {
+      const urlStr = String(url);
+      if (urlStr.endsWith('/index.json')) {
+        return {
+          ok: true,
+          json: async () => ({ ByXuk9QqQkk: 'spirited-away.json5' }),
+        } as Response;
+      }
+      if (urlStr.endsWith('/spirited-away.json5')) {
+        return {
+          ok: true,
+          text: async () => JSON.stringify(sampleFilm),
+        } as Response;
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          prUrl: 'https://github.com/BeksOmega/layered-cinema/pull/42',
+          prNumber: 42,
+          branch: 'wiki/spirited-away',
+          path: 'data/spirited-away.json5',
+        }),
+      } as Response;
+    }) as unknown as typeof fetch;
+
+    render(
+      <EditorApp
+        initialFilm={sampleFilm}
+        initialSlug="spirited-away"
+        dataBaseUrl="https://example.com"
+        submitApiUrl="https://worker.example.com"
+        turnstileSiteKey=""
+        fetchImpl={mockFetch}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('option', { name: /spirited-away/ }),
+      ).toBeInTheDocument();
+    });
+
+    // Move playhead and submit to create stale state
+    fireEvent.change(screen.getByLabelText('Playhead scrubber'), {
+      target: { value: '300' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Submit Edit to Wiki' }),
+    );
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent('Pull request #42');
+    });
+
+    // Import another film via JSON5
+    fireEvent.click(screen.getByRole('button', { name: 'Import JSON5' }));
+    const importedFilm: Film = {
+      ...sampleFilm,
+      title: 'My Neighbor Totoro',
+    };
+    fireEvent.change(screen.getByPlaceholderText(/Paste contents of a data/), {
+      target: { value: JSON.stringify(importedFilm) },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Load into Editor' }));
+
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Playhead scrubber')).toHaveValue('0');
+    expect(screen.getByLabelText(/File Slug/)).toHaveValue(
+      'my-neighbor-totoro',
+    );
+
+    // Select existing film, switch to New Film, then re-select the same film
+    const select = screen.getByLabelText('Load existing film');
+    fireEvent.change(select, { target: { value: 'spirited-away.json5' } });
+    await waitFor(() => {
+      expect(screen.getByDisplayValue('Spirited Away')).toBeInTheDocument();
+    });
+    expect(select).toHaveValue('');
+
+    fireEvent.click(screen.getByRole('button', { name: '+ New Film' }));
+    expect(screen.getByDisplayValue('my-new-film')).toBeInTheDocument();
+
+    fireEvent.change(select, { target: { value: 'spirited-away.json5' } });
+    await waitFor(() => {
+      expect(screen.getByDisplayValue('Spirited Away')).toBeInTheDocument();
+    });
+  });
+
+  it('clears catalogError when a subsequent film load succeeds', async () => {
+    let filmCalls = 0;
+    const mockFetch = vi.fn(async (url: string | URL | Request) => {
+      const urlStr = String(url);
+      if (urlStr.endsWith('/index.json')) {
+        return {
+          ok: true,
+          json: async () => ({ ByXuk9QqQkk: 'spirited-away.json5' }),
+        } as Response;
+      }
+      filmCalls += 1;
+      if (filmCalls === 1) {
+        return { ok: false, status: 500 } as Response;
+      }
+      return {
+        ok: true,
+        text: async () => JSON.stringify(sampleFilm),
+      } as Response;
+    }) as unknown as typeof fetch;
+
+    render(
+      <EditorApp
+        dataBaseUrl="https://example.com"
+        submitApiUrl=""
+        turnstileSiteKey=""
+        fetchImpl={mockFetch}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('option', { name: /spirited-away/ }),
+      ).toBeInTheDocument();
+    });
+
+    const select = screen.getByLabelText('Load existing film');
+    fireEvent.change(select, { target: { value: 'spirited-away.json5' } });
+    await waitFor(() => {
+      expect(screen.getByText(/Catalog note:/)).toBeInTheDocument();
+    });
+
+    fireEvent.change(select, { target: { value: 'spirited-away.json5' } });
+    await waitFor(() => {
+      expect(screen.queryByText(/Catalog note:/)).not.toBeInTheDocument();
+    });
+  });
+
+  it('reverts unparseable timestamp inputs on blur and keeps untouched fractional times intact', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({}),
+    }) as unknown as typeof fetch;
+
+    const fractionalFilm: Film = {
+      ...sampleFilm,
+      artifacts: [
+        {
+          ...sampleFilm.artifacts[0],
+          timestamps: [{ time: 60.5, endTime: 120.75, label: 'Fractional' }],
+        },
+      ],
+    };
+
+    render(
+      <EditorApp
+        initialFilm={fractionalFilm}
+        initialSlug="spirited-away"
+        dataBaseUrl="https://example.com"
+        submitApiUrl=""
+        turnstileSiteKey=""
+        fetchImpl={mockFetch}
+      />,
+    );
+
+    const startInput = screen.getByLabelText(
+      'Timestamp 1 start',
+    ) as HTMLInputElement;
+    const endInput = screen.getByLabelText(
+      'Timestamp 1 end',
+    ) as HTMLInputElement;
+
+    // Tabbing through untouched fractional inputs must not overwrite them
+    fireEvent.blur(startInput);
+    fireEvent.blur(endInput);
+
+    // Typing unparseable text must revert to defaultValue on blur
+    fireEvent.change(startInput, { target: { value: 'not-a-time' } });
+    fireEvent.blur(startInput);
+    expect(startInput.value).toBe('1:00');
+
+    fireEvent.change(endInput, { target: { value: 'bad-end' } });
+    fireEvent.blur(endInput);
+    expect(endInput.value).toBe('2:00');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Preview JSON5' }));
+    expect(screen.getByText(/time: 60\.5/)).toBeInTheDocument();
+    expect(screen.getByText(/endTime: 120\.75/)).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(mockFetch).toHaveBeenCalledWith('https://example.com/index.json');
+    });
+  });
+
+  it('chooses a non-colliding artifact ID after deleting a middle artifact', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({}),
+    }) as unknown as typeof fetch;
+
+    const multiArtifactFilm: Film = {
+      ...sampleFilm,
+      artifacts: [
+        { ...sampleFilm.artifacts[0], id: 'artifact-1', title: 'Art 1' },
+        { ...sampleFilm.artifacts[0], id: 'artifact-2', title: 'Art 2' },
+        { ...sampleFilm.artifacts[0], id: 'artifact-3', title: 'Art 3' },
+      ],
+    };
+
+    render(
+      <EditorApp
+        initialFilm={multiArtifactFilm}
+        initialSlug="spirited-away"
+        dataBaseUrl="https://example.com"
+        submitApiUrl=""
+        turnstileSiteKey=""
+        fetchImpl={mockFetch}
+      />,
+    );
+
+    fireEvent.click(screen.getByLabelText('Delete artifact Art 2'));
+    fireEvent.click(screen.getByRole('button', { name: '+ Add Artifact' }));
+
+    expect(screen.getByLabelText(/Artifact ID/)).toHaveValue('artifact-2');
+    expect(screen.getByTestId('validation-badge')).toHaveTextContent(
+      'Valid — Ready',
+    );
+
+    await waitFor(() => {
+      expect(mockFetch).toHaveBeenCalledWith('https://example.com/index.json');
+    });
+  });
+});
+
+describe('editor api catalog validation', () => {
+  it('filters unsafe filenames from the catalog index via parseFilmIndex', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        goodId: 'spirited-away.json5',
+        badPath: '../secrets.json5',
+        badExt: 'script.js',
+      }),
+    }) as unknown as typeof fetch;
+
+    const entries = await fetchFilmCatalog('https://example.com', mockFetch);
+    expect(entries).toEqual([
+      {
+        videoId: 'goodId',
+        filename: 'spirited-away.json5',
+        slug: 'spirited-away',
+      },
+    ]);
+    errorSpy.mockRestore();
+  });
+
+  it('rejects unsafe filenames in fetchFilmByFilename', async () => {
+    const mockFetch = vi.fn() as unknown as typeof fetch;
+    await expect(
+      fetchFilmByFilename('../evil.json5', 'https://example.com', mockFetch),
+    ).rejects.toThrow(/Invalid film filename/);
+    expect(mockFetch).not.toHaveBeenCalled();
   });
 });
