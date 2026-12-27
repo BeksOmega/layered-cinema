@@ -11,11 +11,12 @@ import {
   FilmSchema,
   KEBAB_RE,
   type Timestamp,
+  YOUTUBE_SHORT_HOST,
+  YOUTUBE_WATCH_HOSTS,
 } from '@/lib/schema';
 import {
-  normalizeYoutubeShortLink,
+  MAX_SLUG_LENGTH,
   serializeFilmJson5,
-  slugifyTitle,
   validateSubmissionSafety,
 } from '@/lib/submissionSafety';
 import { formatTime } from '@/lib/time';
@@ -83,6 +84,48 @@ function createDefaultFilm(): Film {
       },
     ],
   };
+}
+
+export function slugifyTitle(input: string): string {
+  return input
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, MAX_SLUG_LENGTH)
+    .replace(/-+$/, '');
+}
+
+export function normalizeYoutubeShortLink(rawUrl: string): string {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return trimmed;
+  try {
+    const parsed = new URL(trimmed);
+    const host = parsed.hostname.toLowerCase().replace(/\.$/, '');
+    let videoId: string | null = null;
+    if (host === YOUTUBE_SHORT_HOST) {
+      videoId = parsed.pathname.replace(/^\/+/, '').split('/')[0] || null;
+    } else if (YOUTUBE_WATCH_HOSTS.has(host)) {
+      if (parsed.pathname === '/watch') {
+        videoId = parsed.searchParams.get('v');
+      } else if (parsed.pathname.startsWith('/embed/')) {
+        videoId = parsed.pathname.slice('/embed/'.length).split('/')[0] || null;
+      } else if (parsed.pathname.startsWith('/shorts/')) {
+        videoId =
+          parsed.pathname.slice('/shorts/'.length).split('/')[0] || null;
+      }
+    }
+    if (!videoId || !/^[\w-]+$/.test(videoId)) {
+      return trimmed;
+    }
+    const t = parsed.searchParams.get('t');
+    return t
+      ? `https://youtu.be/${videoId}?t=${encodeURIComponent(t)}`
+      : `https://youtu.be/${videoId}`;
+  } catch {
+    return trimmed;
+  }
 }
 
 export function parseFlexibleTime(input: string): number | null {

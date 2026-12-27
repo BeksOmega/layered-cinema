@@ -2,7 +2,12 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Film } from '@/lib/schema';
 import { fetchFilmByFilename, fetchFilmCatalog, submitFilmEdit } from './api';
-import EditorApp, { extractStartParam, parseFlexibleTime } from './EditorApp';
+import EditorApp, {
+  extractStartParam,
+  normalizeYoutubeShortLink,
+  parseFlexibleTime,
+  slugifyTitle,
+} from './EditorApp';
 
 const sampleFilm: Film = {
   title: 'Spirited Away',
@@ -26,6 +31,27 @@ const sampleFilm: Film = {
     },
   ],
 };
+
+describe('slugifyTitle & normalizeYoutubeShortLink', () => {
+  it('slugifies titles cleanly', () => {
+    expect(slugifyTitle('Spirited Away (2001)!')).toBe('spirited-away-2001');
+    expect(slugifyTitle('Amélie')).toBe('amelie');
+  });
+
+  it('normalizes YouTube watch/embed/shorts URLs to youtu.be share links', () => {
+    expect(
+      normalizeYoutubeShortLink(
+        'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42s',
+      ),
+    ).toBe('https://youtu.be/dQw4w9WgXcQ?t=42s');
+    expect(normalizeYoutubeShortLink('https://youtu.be/dQw4w9WgXcQ')).toBe(
+      'https://youtu.be/dQw4w9WgXcQ',
+    );
+    expect(
+      normalizeYoutubeShortLink('https://www.youtube.com/shorts/dQw4w9WgXcQ'),
+    ).toBe('https://youtu.be/dQw4w9WgXcQ');
+  });
+});
 
 describe('parseFlexibleTime', () => {
   it('parses MM:SS, H:MM:SS, and raw seconds', () => {
