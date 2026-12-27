@@ -1,5 +1,4 @@
 import {
-  MAX_SUMMARY_LENGTH,
   serializeFilmJson5,
   validateSubmissionSafety,
 } from '../../src/lib/submissionSafety';
@@ -13,6 +12,7 @@ import { verifyTurnstileToken } from './turnstile';
 import type { SubmitRequestBody, WorkerEnv } from './types';
 
 const MAX_REQUEST_BODY_BYTES = 128 * 1024; // 128 KB
+const MAX_SUMMARY_LENGTH = 300;
 
 function resolveAllowedOrigins(raw?: string): string[] {
   if (!raw?.trim()) return ['https://beksomega.github.io'];

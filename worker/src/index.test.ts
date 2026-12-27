@@ -1,4 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FilmSchema } from '../../src/lib/schema';
 import { serializeFilmJson5 } from '../../src/lib/submissionSafety';
 import { bytesToBase64 } from './github';
 import { createWorkerHandler } from './index';
@@ -268,7 +269,7 @@ describe('Cloudflare Worker wiki submission endpoint', () => {
   });
 
   it('returns 409 when submitted film matches existing file on main', async () => {
-    const existingContent = serializeFilmJson5(validFilm as never);
+    const existingContent = serializeFilmJson5(FilmSchema.parse(validFilm));
     const b64 = btoa(existingContent);
 
     const mockFetch = vi.fn(async (input: RequestInfo | URL) => {
