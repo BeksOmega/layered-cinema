@@ -1,7 +1,7 @@
-import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
-import Details from './Details';
+import { useState } from 'react';
 import type { Artifact } from '@/lib/schema';
+import Details from './Details';
 
 const meta = {
   title: 'Components/Details',
@@ -199,11 +199,7 @@ export const TimestampsOnly: Story = {
   args: {
     title: 'Related Moments',
     description: DESCRIPTION,
-    timestamps: [
-      { time: '0:42' },
-      { time: '4:15' },
-      { time: '8:03' },
-    ],
+    timestamps: [{ time: '0:42' }, { time: '4:15' }, { time: '8:03' }],
   },
 };
 
@@ -237,10 +233,7 @@ export const WithYouTubeClip: Story = {
         title: 'The chase sequence (1:30 – 2:30)',
       },
     ],
-    timestamps: [
-      { time: '1:30' },
-      { time: '2:00' },
-    ],
+    timestamps: [{ time: '1:30' }, { time: '2:00' }],
     tags: ['excerpt', 'action'],
   },
 };
@@ -306,11 +299,7 @@ export const MultipleYouTubeClips: Story = {
         title: 'Climax (5:00 – 6:00)',
       },
     ],
-    timestamps: [
-      { time: '0:30' },
-      { time: '1:30' },
-      { time: '5:00' },
-    ],
+    timestamps: [{ time: '0:30' }, { time: '1:30' }, { time: '5:00' }],
     tags: ['scenes', 'highlights'],
   },
 };
@@ -340,7 +329,13 @@ export const EditMode: Story = {
     });
 
     return (
-      <div style={{ minHeight: '100vh', background: '#0f0f0f', position: 'relative' }}>
+      <div
+        style={{
+          minHeight: '100vh',
+          background: '#0f0f0f',
+          position: 'relative',
+        }}
+      >
         <Details
           title={artifact.title}
           description={artifact.description ?? ''}
@@ -368,10 +363,24 @@ export const EditMode: Story = {
             lineHeight: 1.6,
           }}
         >
-          <div style={{ color: '#4a3a2a', marginBottom: 6, letterSpacing: '0.15em', textTransform: 'uppercase', fontSize: 9 }}>
+          <div
+            style={{
+              color: '#4a3a2a',
+              marginBottom: 6,
+              letterSpacing: '0.15em',
+              textTransform: 'uppercase',
+              fontSize: 9,
+            }}
+          >
             Live artifact state
           </div>
-          <pre style={{ margin: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
+          <pre
+            style={{
+              margin: 0,
+              whiteSpace: 'pre-wrap',
+              wordBreak: 'break-all',
+            }}
+          >
             {JSON.stringify(artifact, null, 2)}
           </pre>
         </div>

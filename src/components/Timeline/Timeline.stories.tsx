@@ -1,14 +1,20 @@
-import type { Meta, StoryObj } from '@storybook/react'
-import { useEffect, useState } from 'react'
-import { Timeline, type TimelineEvent, type TimelineProps } from './Timeline'
+import type { Meta, StoryObj } from '@storybook/react';
+import { useEffect, useState } from 'react';
+import { Timeline, type TimelineEvent, type TimelineProps } from './Timeline';
 
 // ── Editable wrapper ──────────────────────────────────────────────────────────
 
-function EditableControlled(props: TimelineProps & { initialEvents?: TimelineEvent[] }) {
-  const [time, setTime] = useState(props.currentTime)
-  const [events, setEvents] = useState<TimelineEvent[]>(props.initialEvents ?? props.events ?? [])
+function EditableControlled(
+  props: TimelineProps & { initialEvents?: TimelineEvent[] },
+) {
+  const [time, setTime] = useState(props.currentTime);
+  const [events, setEvents] = useState<TimelineEvent[]>(
+    props.initialEvents ?? props.events ?? [],
+  );
 
-  useEffect(() => { setTime(props.currentTime) }, [props.currentTime])
+  useEffect(() => {
+    setTime(props.currentTime);
+  }, [props.currentTime]);
 
   return (
     <div className="w-full max-w-2xl space-y-3 p-8">
@@ -25,7 +31,7 @@ function EditableControlled(props: TimelineProps & { initialEvents?: TimelineEve
         {JSON.stringify(events, null, 2)}
       </pre>
     </div>
-  )
+  );
 }
 
 const meta = {
@@ -35,17 +41,17 @@ const meta = {
     layout: 'padded',
     backgrounds: { default: 'dark' },
   },
-} satisfies Meta<typeof Timeline>
+} satisfies Meta<typeof Timeline>;
 
-export default meta
-type Story = StoryObj<typeof meta>
+export default meta;
+type Story = StoryObj<typeof meta>;
 
 function Controlled(props: TimelineProps) {
-  const [time, setTime] = useState(props.currentTime)
+  const [time, setTime] = useState(props.currentTime);
 
   useEffect(() => {
-    setTime(props.currentTime)
-  }, [props.currentTime])
+    setTime(props.currentTime);
+  }, [props.currentTime]);
 
   return (
     <div className="w-full max-w-2xl p-8">
@@ -56,7 +62,7 @@ function Controlled(props: TimelineProps) {
         onEventClick={(ev, i) => console.log('event clicked', i, ev)}
       />
     </div>
-  )
+  );
 }
 
 // ── Stories ───────────────────────────────────────────────────────────────────
@@ -67,12 +73,12 @@ export const Default: Story = {
     duration: 5580,
     currentTime: 200,
     events: [
-      { start: 42,  end: 255, label: 'The Harry Lime Theme' },
+      { start: 42, end: 255, label: 'The Harry Lime Theme' },
       { start: 255, end: 900, label: 'Dutch angle compositions' },
       { start: 483, end: 750, label: 'Shadow as moral indicator' },
     ] satisfies TimelineEvent[],
   },
-}
+};
 
 export const Dense: Story = {
   render: (args) => <Controlled {...args} />,
@@ -80,11 +86,11 @@ export const Dense: Story = {
     duration: 5580,
     currentTime: 1800,
     events: [
-      { start: 42,   end: 420,  label: 'The Harry Lime Theme' },
-      { start: 255,  end: 900,  label: 'Dutch angle compositions' },
-      { start: 483,  end: 750,  label: 'Shadow as moral indicator' },
-      { start: 717,  end: 1200, label: "Holly's moral compromise" },
-      { start: 980,  end: 1400, label: 'Wet cobblestone motif' },
+      { start: 42, end: 420, label: 'The Harry Lime Theme' },
+      { start: 255, end: 900, label: 'Dutch angle compositions' },
+      { start: 483, end: 750, label: 'Shadow as moral indicator' },
+      { start: 717, end: 1200, label: "Holly's moral compromise" },
+      { start: 980, end: 1400, label: 'Wet cobblestone motif' },
       { start: 1200, end: 1800, label: "Lime's cat" },
       { start: 1550, end: 2100, label: 'Zither leitmotif' },
       { start: 1900, end: 2400, label: 'The Ferris wheel' },
@@ -92,7 +98,7 @@ export const Dense: Story = {
       { start: 2600, end: 3100, label: 'The sewer geography' },
     ] satisfies TimelineEvent[],
   },
-}
+};
 
 export const NoEvents: Story = {
   render: (args) => <Controlled {...args} />,
@@ -101,15 +107,15 @@ export const NoEvents: Story = {
     currentTime: 15,
     events: [],
   },
-}
+};
 
 export const Editable: Story = {
   render: (args) => (
     <EditableControlled
       {...args}
       initialEvents={[
-        { start: 120,  end: 480,  label: 'Opening credits' },
-        { start: 600,  end: 1200, label: 'The Third Man theme' },
+        { start: 120, end: 480, label: 'Opening credits' },
+        { start: 600, end: 1200, label: 'The Third Man theme' },
         { start: 1400, end: 1900, label: 'Ferris wheel scene' },
       ]}
     />
@@ -118,4 +124,4 @@ export const Editable: Story = {
     duration: 5580,
     currentTime: 300,
   },
-}
+};

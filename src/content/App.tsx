@@ -1,6 +1,6 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Timeline, type TimelineEvent } from '@/components/Timeline/Timeline';
-import { getFilmData, extractYoutubeVideoId } from '@/lib/filmIndex';
+import { extractYoutubeVideoId, getFilmData } from '@/lib/filmIndex';
 import type { Film } from '@/lib/schema';
 
 interface ArtifactEvent extends TimelineEvent {
@@ -29,7 +29,9 @@ export function FilmTimelines({
       const artifactIndex = film.artifacts.indexOf(artifact);
       return artifact.timestamps.map((ts) => ({
         start: ts.time,
-        end: ts.endTime ?? Math.min(ts.time + 10, duration > 0 ? duration : ts.time + 10),
+        end:
+          ts.endTime ??
+          Math.min(ts.time + 10, duration > 0 ? duration : ts.time + 10),
         label: artifact.title + (ts.label ? ` — ${ts.label}` : ''),
         artifactIndex,
       }));
@@ -37,14 +39,19 @@ export function FilmTimelines({
   }
 
   function formatTag(tag: string): string {
-    return tag.split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
+    return tag
+      .split('-')
+      .map((w) => w[0].toUpperCase() + w.slice(1))
+      .join(' ');
   }
 
   const timelines =
     film.defaultTimelineTags.length > 0
       ? film.defaultTimelineTags.map((tag) => ({
           label: formatTag(tag),
-          events: makeEvents(film.artifacts.filter((a) => a.tags.includes(tag))),
+          events: makeEvents(
+            film.artifacts.filter((a) => a.tags.includes(tag)),
+          ),
         }))
       : [{ label: '', events: makeEvents(film.artifacts) }];
 
@@ -63,7 +70,9 @@ export function FilmTimelines({
               currentTime={currentTime}
               events={events}
               onChange={onSeek}
-              onEventClick={(_ev, i) => onArtifactSelect(events[i].artifactIndex)}
+              onEventClick={(_ev, i) =>
+                onArtifactSelect(events[i].artifactIndex)
+              }
             />
           </div>
         </div>
@@ -104,7 +113,12 @@ export default function App() {
     let cancelled = false;
     getFilmData(videoId).then((data) => {
       if (cancelled) return;
-      console.log('[layered-cinema] App: film data result for', videoId, '->', data ? `"${data.title}" (${data.artifacts.length} artifacts)` : 'null');
+      console.log(
+        '[layered-cinema] App: film data result for',
+        videoId,
+        '->',
+        data ? `"${data.title}" (${data.artifacts.length} artifacts)` : 'null',
+      );
       setFilm(data);
     });
     return () => {
@@ -118,7 +132,7 @@ export default function App() {
       const video = document.querySelector('video');
       if (!video) return;
       setCurrentTime(video.currentTime);
-      if (isFinite(video.duration)) setDuration(video.duration);
+      if (Number.isFinite(video.duration)) setDuration(video.duration);
     }, 200);
     return () => clearInterval(id);
   }, [cinemaOn]);
@@ -126,7 +140,8 @@ export default function App() {
   useEffect(() => {
     if (!cinemaOn) return;
     const player =
-      document.querySelector<Element>('#movie_player') ?? document.querySelector('video');
+      document.querySelector<Element>('#movie_player') ??
+      document.querySelector('video');
     if (!player) return;
     const update = () => setVideoRect(player.getBoundingClientRect());
     update();
@@ -159,7 +174,11 @@ export default function App() {
       className="fixed z-[9999999]"
       style={
         videoRect
-          ? { left: videoRect.left, top: videoRect.bottom, width: videoRect.width }
+          ? {
+              left: videoRect.left,
+              top: videoRect.bottom,
+              width: videoRect.width,
+            }
           : { left: 0, right: 0, top: 0 }
       }
     >

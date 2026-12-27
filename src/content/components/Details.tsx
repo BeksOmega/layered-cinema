@@ -1,12 +1,18 @@
-import { useState, useRef, KeyboardEvent } from 'react';
+import { type KeyboardEvent, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { type Artifact, KEBAB_RE, type Link, type Video } from '@/lib/schema';
 import { cn } from '@/lib/utils';
 import YouTubeEmbed from './YouTubeEmbed';
-import { KEBAB_RE, type Artifact, type Video, type Link } from '@/lib/schema';
 
 export type MediaItem =
   | { type: 'image'; url: string; alt?: string }
-  | { type: 'youtube'; videoId: string; start?: number; end?: number; title?: string };
+  | {
+      type: 'youtube';
+      videoId: string;
+      start?: number;
+      end?: number;
+      title?: string;
+    };
 
 export interface TimestampItem {
   time: string;
@@ -99,9 +105,16 @@ interface EditableVideoRowProps {
   onRemove: () => void;
 }
 
-function EditableVideoRow({ video, onChange, onRemove }: EditableVideoRowProps) {
+function EditableVideoRow({
+  video,
+  onChange,
+  onRemove,
+}: EditableVideoRowProps) {
   return (
-    <div className="flex flex-col gap-1.5 p-2 rounded-[2px]" style={{ background: '#13110e', border: '1px solid #1c1a14' }}>
+    <div
+      className="flex flex-col gap-1.5 p-2 rounded-[2px]"
+      style={{ background: '#13110e', border: '1px solid #1c1a14' }}
+    >
       <input
         className={inputClass}
         placeholder="youtu.be link"
@@ -117,7 +130,8 @@ function EditableVideoRow({ video, onChange, onRemove }: EditableVideoRowProps) 
           min={1}
           value={video.duration ?? ''}
           onChange={(e) => {
-            const val = e.target.value === '' ? undefined : parseInt(e.target.value, 10);
+            const val =
+              e.target.value === '' ? undefined : parseInt(e.target.value, 10);
             onChange({ ...video, duration: val });
           }}
           style={{ fontSize: '12px' }}
@@ -158,7 +172,10 @@ interface EditableLinkRowProps {
 
 function EditableLinkRow({ link, onChange, onRemove }: EditableLinkRowProps) {
   return (
-    <div className="flex flex-col gap-1.5 p-2 rounded-[2px]" style={{ background: '#13110e', border: '1px solid #1c1a14' }}>
+    <div
+      className="flex flex-col gap-1.5 p-2 rounded-[2px]"
+      style={{ background: '#13110e', border: '1px solid #1c1a14' }}
+    >
       <input
         className={inputClass}
         placeholder="URL"
@@ -219,10 +236,16 @@ export default function Details({
 
   // Edit-mode state — seeded from artifact prop when editable
   const [editTitle, setEditTitle] = useState(artifact?.title ?? title ?? '');
-  const [editDescription, setEditDescription] = useState(artifact?.description ?? description);
+  const [editDescription, setEditDescription] = useState(
+    artifact?.description ?? description,
+  );
   const [editTags, setEditTags] = useState<string[]>(artifact?.tags ?? tags);
-  const [editVideos, setEditVideos] = useState<Partial<Video>[]>(artifact?.videos ?? []);
-  const [editLinks, setEditLinks] = useState<Partial<Link>[]>(artifact?.links ?? []);
+  const [editVideos, setEditVideos] = useState<Partial<Video>[]>(
+    artifact?.videos ?? [],
+  );
+  const [editLinks, setEditLinks] = useState<Partial<Link>[]>(
+    artifact?.links ?? [],
+  );
 
   const [tagInput, setTagInput] = useState('');
   const [tagError, setTagError] = useState('');
@@ -231,13 +254,15 @@ export default function Details({
 
   const tagInputRef = useRef<HTMLInputElement>(null);
 
-  function emitChange(patch: Partial<{
-    title: string;
-    description: string;
-    tags: string[];
-    videos: Partial<Video>[];
-    links: Partial<Link>[];
-  }>) {
+  function emitChange(
+    patch: Partial<{
+      title: string;
+      description: string;
+      tags: string[];
+      videos: Partial<Video>[];
+      links: Partial<Link>[];
+    }>,
+  ) {
     if (!onArtifactChange) return;
     onArtifactChange({
       ...(artifact ?? {}),
@@ -501,7 +526,6 @@ export default function Details({
         {editable ? (
           /* ── EDIT MODE ─────────────────────────────────────── */
           <div className="space-y-4">
-
             {/* Title */}
             <div>
               <div className={sectionLabelClass}>Title</div>
@@ -543,6 +567,7 @@ export default function Details({
                     >
                       {tag}
                       <button
+                        type="button"
                         onClick={() => handleRemoveTag(tag)}
                         aria-label={`Remove tag ${tag}`}
                         className="text-[#4a4438] hover:text-brick-red-500 transition-colors duration-150 leading-none ml-0.5"
@@ -566,7 +591,9 @@ export default function Details({
                 style={{ fontSize: '12px' }}
               />
               {tagError && (
-                <p className="mt-1 text-[11px] text-brick-red-500 font-instrument-sans">{tagError}</p>
+                <p className="mt-1 text-[11px] text-brick-red-500 font-instrument-sans">
+                  {tagError}
+                </p>
               )}
             </div>
 
@@ -584,13 +611,20 @@ export default function Details({
                 ))}
               </div>
               {/* Add video row */}
-              <div className="mt-1.5 flex flex-col gap-1.5 p-2 rounded-[2px]" style={{ background: '#13110e', border: '1px dashed #2a2418' }}>
-                <p className="font-cinzel text-[9px] tracking-[0.18em] uppercase text-[#4a4438]">Add video</p>
+              <div
+                className="mt-1.5 flex flex-col gap-1.5 p-2 rounded-[2px]"
+                style={{ background: '#13110e', border: '1px dashed #2a2418' }}
+              >
+                <p className="font-cinzel text-[9px] tracking-[0.18em] uppercase text-[#4a4438]">
+                  Add video
+                </p>
                 <input
                   className={inputClass}
                   placeholder="youtu.be link"
                   value={newVideo.youtubeLink ?? ''}
-                  onChange={(e) => setNewVideo({ ...newVideo, youtubeLink: e.target.value })}
+                  onChange={(e) =>
+                    setNewVideo({ ...newVideo, youtubeLink: e.target.value })
+                  }
                   style={{ fontSize: '12px' }}
                 />
                 <div className="flex gap-1.5">
@@ -601,7 +635,10 @@ export default function Details({
                     min={1}
                     value={newVideo.duration ?? ''}
                     onChange={(e) => {
-                      const val = e.target.value === '' ? undefined : parseInt(e.target.value, 10);
+                      const val =
+                        e.target.value === ''
+                          ? undefined
+                          : parseInt(e.target.value, 10);
                       setNewVideo({ ...newVideo, duration: val });
                     }}
                     style={{ fontSize: '12px' }}
@@ -654,13 +691,20 @@ export default function Details({
                 ))}
               </div>
               {/* Add link row */}
-              <div className="mt-1.5 flex flex-col gap-1.5 p-2 rounded-[2px]" style={{ background: '#13110e', border: '1px dashed #2a2418' }}>
-                <p className="font-cinzel text-[9px] tracking-[0.18em] uppercase text-[#4a4438]">Add link</p>
+              <div
+                className="mt-1.5 flex flex-col gap-1.5 p-2 rounded-[2px]"
+                style={{ background: '#13110e', border: '1px dashed #2a2418' }}
+              >
+                <p className="font-cinzel text-[9px] tracking-[0.18em] uppercase text-[#4a4438]">
+                  Add link
+                </p>
                 <input
                   className={inputClass}
                   placeholder="URL"
                   value={newLink.url ?? ''}
-                  onChange={(e) => setNewLink({ ...newLink, url: e.target.value })}
+                  onChange={(e) =>
+                    setNewLink({ ...newLink, url: e.target.value })
+                  }
                   style={{ fontSize: '12px' }}
                 />
                 <div className="flex gap-1.5">
@@ -668,7 +712,9 @@ export default function Details({
                     className={cn(inputClass, 'flex-1')}
                     placeholder="title"
                     value={newLink.title ?? ''}
-                    onChange={(e) => setNewLink({ ...newLink, title: e.target.value })}
+                    onChange={(e) =>
+                      setNewLink({ ...newLink, title: e.target.value })
+                    }
                     style={{ fontSize: '12px' }}
                   />
                   <select
@@ -704,7 +750,6 @@ export default function Details({
                 </div>
               </div>
             </div>
-
           </div>
         ) : (
           /* ── READ MODE ─────────────────────────────────────── */
@@ -730,7 +775,10 @@ export default function Details({
             </div>
 
             {timestamps.length > 0 && (
-              <div className="mt-3.5 pt-3.5 flex flex-wrap gap-1.5" style={{ borderTop: '1px solid #1c1a14' }}>
+              <div
+                className="mt-3.5 pt-3.5 flex flex-wrap gap-1.5"
+                style={{ borderTop: '1px solid #1c1a14' }}
+              >
                 {timestamps.map((ts, i) => (
                   <Button
                     key={i}
@@ -743,7 +791,10 @@ export default function Details({
                       'hover:text-brick-red-400 hover:border-brick-red-900 hover:bg-[rgba(214,16,69,0.06)]',
                       'transition-all duration-150',
                     )}
-                    style={{ fontFamily: 'ui-monospace, monospace', letterSpacing: '0.04em' }}
+                    style={{
+                      fontFamily: 'ui-monospace, monospace',
+                      letterSpacing: '0.04em',
+                    }}
                   >
                     {ts.time}
                   </Button>
