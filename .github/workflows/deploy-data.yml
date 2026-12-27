@@ -48,3 +48,5 @@ jobs:
           clean-exclude: |
             pr-preview
             pr-preview/**
+            storybook
+            storybook/**
