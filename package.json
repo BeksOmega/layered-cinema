@@ -11,11 +11,11 @@
     "test": "vitest",
     "test:run": "vitest run",
     "test:ui": "vitest --ui",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p worker/tsconfig.json",
     "validate": "tsx scripts/validate.ts",
     "check:data-pr": "tsx scripts/check-data-pr.ts",
     "build:data": "tsx scripts/build-index.ts",
-    "lint": "biome check src/",
+    "lint": "biome check src/ worker/",
     "storybook": "STORYBOOK=true storybook dev -p 6006",
     "build-storybook": "STORYBOOK=true storybook build"
   },
