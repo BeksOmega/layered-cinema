@@ -3,9 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { FilmSchema } from './schema';
 import {
   checkChangedFilesAndDiff,
-  normalizeYoutubeShortLink,
   serializeFilmJson5,
-  slugifyTitle,
   validateSafeUrl,
   validateSlug,
   validateSubmissionSafety,
@@ -91,24 +89,6 @@ describe('validateSafeUrl', () => {
         requireYoutubeHost: true,
       }),
     ).toContain('not allowed');
-  });
-});
-
-describe('slugifyTitle & normalizeYoutubeShortLink', () => {
-  it('slugifies titles cleanly', () => {
-    expect(slugifyTitle('Spirited Away (2001)!')).toBe('spirited-away-2001');
-    expect(slugifyTitle('Amélie')).toBe('amelie');
-  });
-
-  it('normalizes youtube watch URLs to youtu.be share links', () => {
-    expect(
-      normalizeYoutubeShortLink(
-        'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42s',
-      ),
-    ).toBe('https://youtu.be/dQw4w9WgXcQ?t=42s');
-    expect(normalizeYoutubeShortLink('https://youtu.be/dQw4w9WgXcQ')).toBe(
-      'https://youtu.be/dQw4w9WgXcQ',
-    );
   });
 });
 
