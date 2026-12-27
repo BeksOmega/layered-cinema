@@ -1,21 +1,20 @@
 import { readFileSync, readdirSync, writeFileSync, existsSync } from 'fs'
 import { join, resolve } from 'path'
 import JSON5 from 'json5'
-import { FilmSchema } from '../src/lib/schema'
+import { FilmSchema, SAFE_FILM_FILENAME_RE, extractYoutubeVideoId } from '../src/lib/schema'
 
 const DATA_DIR = resolve(process.cwd(), 'data')
-
-function extractYoutubeId(url: string): string | null {
-  const short = url.match(/youtu\.be\/([\w-]+)/)
-  if (short) return short[1]
-  const long = new URL(url).searchParams.get('v')
-  return long ?? null
-}
 
 const index: Record<string, string> = {}
 let skipped = 0
 
 for (const file of readdirSync(DATA_DIR).filter(f => f.endsWith('.json5'))) {
+  if (!SAFE_FILM_FILENAME_RE.test(file)) {
+    console.warn(`  skipping ${file}: invalid filename`)
+    skipped++
+    continue
+  }
+
   let raw: unknown
   try {
     raw = JSON5.parse(readFileSync(join(DATA_DIR, file), 'utf-8'))
@@ -32,7 +31,7 @@ for (const file of readdirSync(DATA_DIR).filter(f => f.endsWith('.json5'))) {
     continue
   }
 
-  const id = extractYoutubeId(result.data.youtubeLink)
+  const id = extractYoutubeVideoId(result.data.youtubeLink)
   if (!id) {
     console.warn(`  skipping ${file}: could not extract YouTube ID from ${result.data.youtubeLink}`)
     skipped++

@@ -135,19 +135,37 @@ describe('validateSubmissionSafety & serializeFilmJson5', () => {
   });
 
   it('rejects unsafe external links and spoofed YouTube domains', () => {
-    const unsafeFilm = {
+    const spoofedYoutubeFilm = {
       ...validFilm,
       youtubeLink: 'https://evil.com/watch?v=abc&youtube.com/watch',
+    };
+    const spoofedResult = validateSubmissionSafety(
+      spoofedYoutubeFilm,
+      'the-matrix',
+    );
+    expect(spoofedResult.valid).toBe(false);
+    expect(spoofedResult.issues.some((i) => i.path === 'youtubeLink')).toBe(
+      true,
+    );
+
+    const unsafeLinkFilm = {
+      ...validFilm,
       artifacts: [
         {
           ...validFilm.artifacts[0],
-          links: [{ url: 'http://bit.ly/spam', title: 'Spam' }],
+          links: [
+            { url: 'http://bit.ly/spam', title: 'Spam' },
+            { url: 'https://bit.ly/short', title: 'Shortener' },
+          ],
         },
       ],
     };
-    const result = validateSubmissionSafety(unsafeFilm, 'the-matrix');
-    expect(result.valid).toBe(false);
-    expect(result.issues.length).toBeGreaterThanOrEqual(2);
+    const unsafeLinkResult = validateSubmissionSafety(
+      unsafeLinkFilm,
+      'the-matrix',
+    );
+    expect(unsafeLinkResult.valid).toBe(false);
+    expect(unsafeLinkResult.issues.length).toBeGreaterThanOrEqual(2);
   });
 });
 

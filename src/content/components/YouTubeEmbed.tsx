@@ -21,14 +21,6 @@ function buildEmbedUrl(
   return `https://www.youtube.com/embed/${videoId}${qs ? `?${qs}` : ''}`;
 }
 
-export function extractVideoId(url: string): string | null {
-  const youtuBe = url.match(/youtu\.be\/([\w-]+)/);
-  if (youtuBe) return youtuBe[1];
-  const watchV = url.match(/[?&]v=([\w-]+)/);
-  if (watchV) return watchV[1];
-  return null;
-}
-
 export default function YouTubeEmbed({
   videoId,
   start,

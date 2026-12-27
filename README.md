@@ -9,7 +9,7 @@ A Chrome extension that injects UI into YouTube.
 - **Tailwind v4** — styling, isolated in Shadow DOM to avoid conflicts with YouTube's styles
 - **shadcn** + **@base-ui/react** — component primitives
 - **Vitest** — unit tests
-- **Storybook** — component development in isolation
+- **Storybook** — component development in isolation ([live Storybook](https://beksomega.github.io/layered-cinema/storybook/))
 
 ## Dev workflow
 

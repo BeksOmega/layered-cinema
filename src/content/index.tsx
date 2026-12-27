@@ -1,8 +1,8 @@
 import { createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import App from './App';
-import Sidebar from './Sidebar';
 import cssText from './index.css?inline';
+import Sidebar from './Sidebar';
 import './index.css'; // regular import so Vite's HMR pipeline tracks this CSS file
 import { extractYoutubeVideoId, hasFilmData } from '@/lib/filmIndex';
 import cinemaCssText from './youtube-cinema.css?inline';
@@ -43,7 +43,9 @@ function injectSidebarToggle() {
   const sidebarMount = document.createElement('div');
   sidebarShadow.appendChild(sidebarMount);
   secondary.insertBefore(sidebarContainer, secondary.firstChild);
-  createRoot(sidebarMount).render(<Sidebar videoId={activeVideoId as string} />);
+  createRoot(sidebarMount).render(
+    <Sidebar videoId={activeVideoId as string} />,
+  );
 }
 
 function teardown() {
@@ -55,7 +57,14 @@ function teardown() {
 
 async function updateForCurrentVideo() {
   const videoId = extractYoutubeVideoId(window.location.href);
-  console.log('[layered-cinema] updateForCurrentVideo: url=', window.location.href, 'videoId=', videoId, 'activeVideoId=', activeVideoId);
+  console.log(
+    '[layered-cinema] updateForCurrentVideo: url=',
+    window.location.href,
+    'videoId=',
+    videoId,
+    'activeVideoId=',
+    activeVideoId,
+  );
 
   // Navigate away from a watch page or to a different video — clean up first.
   if (videoId !== activeVideoId) teardown();
@@ -67,19 +76,31 @@ async function updateForCurrentVideo() {
   const hasData = await hasFilmData(videoId);
   // Guard: user may have navigated while we were fetching.
   if (videoId !== extractYoutubeVideoId(window.location.href)) {
-    console.log('[layered-cinema] updateForCurrentVideo: navigated away during fetch, aborting');
+    console.log(
+      '[layered-cinema] updateForCurrentVideo: navigated away during fetch, aborting',
+    );
     return;
   }
   if (!hasData) {
-    console.log('[layered-cinema] updateForCurrentVideo: no film data for', videoId);
+    console.log(
+      '[layered-cinema] updateForCurrentVideo: no film data for',
+      videoId,
+    );
     return;
   }
 
-  console.log('[layered-cinema] updateForCurrentVideo: activating cinema UI for', videoId);
+  console.log(
+    '[layered-cinema] updateForCurrentVideo: activating cinema UI for',
+    videoId,
+  );
   activeVideoId = videoId;
   const savedState = localStorage.getItem(`layered-cinema:${videoId}`);
-  console.log('[layered-cinema] updateForCurrentVideo: savedState=', savedState);
-  document.documentElement.dataset.layeredCinema = savedState === 'on' ? 'on' : 'off';
+  console.log(
+    '[layered-cinema] updateForCurrentVideo: savedState=',
+    savedState,
+  );
+  document.documentElement.dataset.layeredCinema =
+    savedState === 'on' ? 'on' : 'off';
 
   const cinemaStyle = document.createElement('style');
   cinemaStyle.id = CINEMA_STYLE_ID;
@@ -112,5 +133,4 @@ if (import.meta.hot) {
       if (existing) existing.textContent = newModule.default;
     }
   });
-
 }

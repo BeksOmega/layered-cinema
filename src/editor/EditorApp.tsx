@@ -3,12 +3,11 @@ import { type KeyboardEvent, useEffect, useMemo, useState } from 'react';
 import { Timeline, type TimelineEvent } from '@/components/Timeline/Timeline';
 import { Button } from '@/components/ui/button';
 import Details, { type MediaItem } from '@/content/components/Details';
-import YouTubeEmbed, {
-  extractVideoId,
-} from '@/content/components/YouTubeEmbed';
+import YouTubeEmbed from '@/content/components/YouTubeEmbed';
 import { formatTime } from '@/content/Sidebar';
 import {
   type Artifact,
+  extractYoutubeVideoId,
   type Film,
   FilmSchema,
   KEBAB_RE,
@@ -192,7 +191,7 @@ export default function EditorApp({
     film.artifacts[safeSelectedIndex];
 
   const mainVideoId = useMemo(
-    () => (film.youtubeLink ? extractVideoId(film.youtubeLink) : null),
+    () => (film.youtubeLink ? extractYoutubeVideoId(film.youtubeLink) : null),
     [film.youtubeLink],
   );
 
@@ -234,7 +233,7 @@ export default function EditorApp({
     if (!selectedArtifact) return [];
     const items: MediaItem[] = [];
     for (const v of selectedArtifact.videos) {
-      const vid = extractVideoId(v.youtubeLink);
+      const vid = extractYoutubeVideoId(v.youtubeLink);
       if (!vid) continue;
       const start = extractStartParam(v.youtubeLink);
       const end =
