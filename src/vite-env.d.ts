@@ -2,6 +2,8 @@
 
 interface ImportMetaEnv {
   readonly VITE_DATA_BASE_URL?: string;
+  readonly VITE_SUBMIT_API_URL?: string;
+  readonly VITE_TURNSTILE_SITE_KEY?: string;
 }
 
 interface ImportMeta {

@@ -15,7 +15,7 @@ function isSafeFilmFilename(value: unknown): value is string {
   return typeof value === 'string' && SAFE_FILM_FILENAME_RE.test(value);
 }
 
-function parseFilmIndex(raw: unknown): Record<string, string> {
+export function parseFilmIndex(raw: unknown): Record<string, string> {
   const validated: Record<string, string> = Object.create(null);
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
     console.error('[layered-cinema] Film index is not a plain object:', raw);
