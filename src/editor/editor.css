@@ -1,0 +1,12 @@
+@import "../content/index.css";
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  background-color: #090807;
+  color: #bdb5a2;
+  font-family: var(--font-instrument-sans);
+}
