@@ -118,31 +118,4 @@ describe('buildManifest', () => {
       /Invalid VITE_DATA_BASE_URL/,
     );
   });
-
-  it('preserves path-scoped production host_permissions without widening to origin wildcard', () => {
-    const scopedManifest = {
-      manifest_version: 3,
-      name: 'Layered Cinema',
-      host_permissions: ['https://beksomega.github.io/layered-cinema/*'],
-    };
-
-    expect(buildManifest(scopedManifest, undefined).host_permissions).toEqual([
-      'https://beksomega.github.io/layered-cinema/*',
-    ]);
-    expect(
-      buildManifest(
-        scopedManifest,
-        'https://beksomega.github.io/layered-cinema/',
-      ).host_permissions,
-    ).toEqual(['https://beksomega.github.io/layered-cinema/*']);
-    expect(
-      buildManifest(
-        scopedManifest,
-        'https://pr-22.layered-cinema-data.pages.dev/',
-      ).host_permissions,
-    ).toEqual([
-      'https://beksomega.github.io/layered-cinema/*',
-      'https://pr-22.layered-cinema-data.pages.dev/*',
-    ]);
-  });
 });

@@ -3,23 +3,12 @@ import { resolveDataBaseUrl } from './dataConfig';
 import { type Film, FilmSchema } from './schema';
 
 const DATA_BASE_URL = resolveDataBaseUrl(import.meta.env.VITE_DATA_BASE_URL);
-const DATA_BASE_PARSED = new URL(`${DATA_BASE_URL}/`);
-const DATA_ORIGIN = DATA_BASE_PARSED.origin;
-const DATA_PATH_PREFIX = DATA_BASE_PARSED.pathname;
 const SAFE_FILM_FILENAME_RE = /^[a-zA-Z0-9._-]+\.json5$/;
 
 let indexFetch: Promise<Record<string, string>> | null = null;
 
 function isSafeFilmFilename(value: unknown): value is string {
-  return (
-    typeof value === 'string' &&
-    SAFE_FILM_FILENAME_RE.test(value) &&
-    !value.includes('..') &&
-    !value.includes('/') &&
-    !value.includes('\\') &&
-    !value.includes('?') &&
-    !value.includes('#')
-  );
+  return typeof value === 'string' && SAFE_FILM_FILENAME_RE.test(value);
 }
 
 function parseFilmIndex(raw: unknown): Record<string, string> {
@@ -85,39 +74,19 @@ export function extractYoutubeVideoId(url: string): string | null {
 
 export async function hasFilmData(videoId: string): Promise<boolean> {
   const index = await getIndex();
-  const has = Object.hasOwn(index, videoId);
+  const has = videoId in index;
   console.log('[layered-cinema] hasFilmData:', videoId, '->', has);
   return has;
 }
 
 export async function getFilmData(videoId: string): Promise<Film | null> {
   const index = await getIndex();
-  if (!Object.hasOwn(index, videoId)) {
+  const path = index[videoId];
+  if (!path) {
     console.log('[layered-cinema] getFilmData: no path in index for', videoId);
     return null;
   }
-  const path = index[videoId];
-  if (!isSafeFilmFilename(path)) {
-    console.error(
-      '[layered-cinema] getFilmData: invalid film path for',
-      videoId,
-      path,
-    );
-    return null;
-  }
-  const resolved = new URL(path, `${DATA_BASE_URL}/`);
-  if (
-    resolved.origin !== DATA_ORIGIN ||
-    !resolved.pathname.startsWith(DATA_PATH_PREFIX)
-  ) {
-    console.error(
-      '[layered-cinema] getFilmData: rejected out-of-scope URL for',
-      videoId,
-      resolved.href,
-    );
-    return null;
-  }
-  const url = resolved.href;
+  const url = `${DATA_BASE_URL}/${path}`;
   console.log('[layered-cinema] getFilmData: fetching', url);
   try {
     const res = await fetch(url);
