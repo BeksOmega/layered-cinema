@@ -1,0 +1,102 @@
+name: PR Preview Extension Build
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  build-preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build film data index
+        run: pnpm build:data
+
+      - name: Check preview hosting configuration
+        id: preview-config
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Preview data deployment skipped::CLOUDFLARE_API_TOKEN and/or CLOUDFLARE_ACCOUNT_ID secrets are unavailable (for example, on fork pull requests or before secrets are configured). Falling back to production data URL."
+          fi
+
+      - name: Prepare static preview directory with CORS headers
+        if: steps.preview-config.outputs.enabled == 'true'
+        run: |
+          mkdir -p preview-data
+          cp data/index.json preview-data/
+          cp data/*.json5 preview-data/
+          cat <<'EOF' > preview-data/_headers
+          /*
+            Access-Control-Allow-Origin: *
+            Access-Control-Allow-Methods: GET, HEAD, OPTIONS
+          EOF
+
+      - name: Deploy data preview to Cloudflare Pages
+        if: steps.preview-config.outputs.enabled == 'true'
+        id: deploy-preview
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy preview-data --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT || 'layered-cinema-data' }} --branch=pr-${{ github.event.pull_request.number }}
+
+      - name: Check preview URL
+        if: steps.preview-config.outputs.enabled == 'true'
+        id: preview-url
+        env:
+          RAW_PREVIEW_URL: ${{ steps.deploy-preview.outputs.deployment-url }}
+        run: |
+          echo "url=${RAW_PREVIEW_URL:?Cloudflare Pages did not return a preview URL}" >> "$GITHUB_OUTPUT"
+
+      - name: Build extension
+        env:
+          VITE_DATA_BASE_URL: ${{ steps.preview-url.outputs.url }}
+        run: pnpm build
+
+      - name: Upload extension artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: layered-cinema-extension-pr-${{ github.event.pull_request.number }}
+          path: dist
+
+      - name: Write build summary
+        env:
+          PREVIEW_URL: ${{ steps.preview-url.outputs.url }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          {
+            echo "## PR #${PR_NUMBER} Extension Preview"
+            echo ""
+            if [ -n "$PREVIEW_URL" ]; then
+              echo "- **Data base URL:** ${PREVIEW_URL}"
+            else
+              echo "- **Data base URL:** Production fallback (\`https://beksomega.github.io/layered-cinema\`)"
+            fi
+            echo "- **Extension artifact:** \`layered-cinema-extension-pr-${PR_NUMBER}\`"
+            echo ""
+            echo "Download the artifact, unzip it, and load it unpacked via \`chrome://extensions/\`."
+          } >> "$GITHUB_STEP_SUMMARY"

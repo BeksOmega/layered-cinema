@@ -1,6 +1,6 @@
 import { type KeyboardEvent, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import type { Artifact, Link, Video } from '@/lib/schema';
+import { type Artifact, KEBAB_RE, type Link, type Video } from '@/lib/schema';
 import { cn } from '@/lib/utils';
 import YouTubeEmbed from './YouTubeEmbed';
 
@@ -219,8 +219,6 @@ function EditableLinkRow({ link, onChange, onRemove }: EditableLinkRowProps) {
   );
 }
 
-const KEBAB_RE = /^[a-z0-9-]+$/;
-
 export default function Details({
   title,
   description,
@@ -292,7 +290,9 @@ export default function Details({
     const value = tagInput.trim();
     if (!value) return;
     if (!KEBAB_RE.test(value)) {
-      setTagError('Lowercase letters, numbers and hyphens only');
+      setTagError(
+        'Lowercase letters and numbers separated by single hyphens (e.g. behind-the-scenes)',
+      );
       return;
     }
     if (editTags.includes(value)) {
