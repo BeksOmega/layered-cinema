@@ -87,11 +87,9 @@ export default function App() {
 
   if (!cinemaOn || !film || film.artifacts.length === 0) return null;
 
-  const currentFilm = film;
-
-  function makeEvents(artifacts: Film['artifacts']): ArtifactEvent[] {
+  const makeEvents = (artifacts: Film['artifacts']): ArtifactEvent[] => {
     return artifacts.flatMap((artifact) => {
-      const artifactIndex = currentFilm.artifacts.indexOf(artifact);
+      const artifactIndex = film.artifacts.indexOf(artifact);
       return artifact.timestamps.map((ts) => ({
         start: ts.time,
         end:
@@ -101,7 +99,7 @@ export default function App() {
         artifactIndex,
       }));
     });
-  }
+  };
 
   function formatTag(tag: string): string {
     return tag

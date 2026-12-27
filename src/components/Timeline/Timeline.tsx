@@ -361,7 +361,7 @@ export function Timeline({
             type="button"
             aria-label={ev.label ?? `Event ${i + 1}`}
             className={cn(
-              'absolute rounded-sm border-0 bg-transparent p-0',
+              'absolute rounded-sm',
               isSelected
                 ? 'ring-1 ring-brick-red-400'
                 : 'hover:ring-1 hover:ring-brick-red-600',
@@ -384,8 +384,9 @@ export function Timeline({
           {/* Left resize handle */}
           <button
             type="button"
+            tabIndex={-1}
             aria-label="Resize event start"
-            className="absolute z-10 border-0 bg-transparent p-0"
+            className="absolute z-10"
             style={{
               left: `${startPct}%`,
               width: HANDLE_W,
@@ -398,8 +399,9 @@ export function Timeline({
           {/* Right resize handle */}
           <button
             type="button"
+            tabIndex={-1}
             aria-label="Resize event end"
-            className="absolute z-10 border-0 bg-transparent p-0"
+            className="absolute z-10"
             style={{
               left: `${endPct}%`,
               width: HANDLE_W,
@@ -453,7 +455,7 @@ export function Timeline({
                   type="button"
                   tabIndex={-1}
                   aria-label={ev.label ?? `Event ${i + 1}`}
-                  className="absolute top-0 h-full border-0 bg-transparent p-0"
+                  className="absolute top-0 h-full cursor-[inherit]"
                   style={{
                     left: `${startPct}%`,
                     width: `${endPct - startPct}%`,
@@ -578,7 +580,7 @@ export function Timeline({
                         type="button"
                         tabIndex={-1}
                         aria-label={ev.label ?? `Event ${i + 1}`}
-                        className="absolute top-0 h-full border-0 bg-transparent p-0"
+                        className="absolute top-0 h-full cursor-[inherit]"
                         style={{
                           left: `${startPct}%`,
                           width: `${endPct - startPct}%`,
