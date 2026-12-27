@@ -3,15 +3,10 @@
   "name": "Layered Cinema",
   "version": "0.1.0",
   "description": "Injects content into YouTube",
-  "permissions": ["tabs"],
   "host_permissions": ["https://beksomega.github.io/*"],
-  "background": {
-    "service_worker": "src/background/index.ts",
-    "type": "module"
-  },
   "content_scripts": [
     {
-      "matches": ["*://www.youtube.com/*"],
+      "matches": ["https://www.youtube.com/*"],
       "js": ["src/content/index.tsx"],
       "run_at": "document_end"
     }

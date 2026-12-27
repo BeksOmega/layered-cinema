@@ -1,10 +1,29 @@
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { crx } from '@crxjs/vite-plugin'
+import { type ManifestV3Export, crx } from '@crxjs/vite-plugin'
 import manifest from './manifest.json'
 import path from 'path'
 import { buildManifest } from './src/lib/dataConfig'
+
+export function createManifest(
+  command: 'build' | 'serve',
+  dataBaseUrl?: string,
+): ManifestV3Export {
+  const resolvedManifest = buildManifest(manifest, dataBaseUrl)
+
+  if (command === 'serve') {
+    return {
+      ...resolvedManifest,
+      permissions: ['tabs'],
+      background: {
+        service_worker: 'src/background/index.ts',
+        type: 'module',
+      },
+    }
+  }
+  return resolvedManifest
+}
 
 // When a .tsx file changes, invalidate all CSS modules so Tailwind rescans
 // content files and generates any new utility classes. This is the programmatic
@@ -27,9 +46,9 @@ function tailwindContentHmr(): Plugin {
 
 const isStorybook = process.env.STORYBOOK === 'true'
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_')
-  const resolvedManifest = buildManifest(manifest, env.VITE_DATA_BASE_URL)
+  const resolvedManifest = createManifest(command, env.VITE_DATA_BASE_URL)
 
   return {
     plugins: [
