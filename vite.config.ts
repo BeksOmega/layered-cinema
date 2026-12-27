@@ -1,9 +1,10 @@
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { crx } from '@crxjs/vite-plugin'
 import manifest from './manifest.json'
 import path from 'path'
+import { buildManifest } from './src/lib/dataConfig'
 
 // When a .tsx file changes, invalidate all CSS modules so Tailwind rescans
 // content files and generates any new utility classes. This is the programmatic
@@ -26,20 +27,25 @@ function tailwindContentHmr(): Plugin {
 
 const isStorybook = process.env.STORYBOOK === 'true'
 
-export default defineConfig({
-  plugins: [
-    tailwindContentHmr(),
-    tailwindcss(),
-    react(),
-    ...(isStorybook ? [] : [crx({ manifest })]),
-  ],
-  server: {
-    // The CRXJS dev service worker fetches modules from the dev server.
-    cors: { origin: /^chrome-extension:\/\// },
-  },
-  resolve: {
-    alias: {
-      '@': path.resolve(__dirname, './src'),
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), 'VITE_')
+  const resolvedManifest = buildManifest(manifest, env.VITE_DATA_BASE_URL)
+
+  return {
+    plugins: [
+      tailwindContentHmr(),
+      tailwindcss(),
+      react(),
+      ...(isStorybook ? [] : [crx({ manifest: resolvedManifest })]),
+    ],
+    server: {
+      // The CRXJS dev service worker fetches modules from the dev server.
+      cors: { origin: /^chrome-extension:\/\// },
     },
-  },
+    resolve: {
+      alias: {
+        '@': path.resolve(__dirname, './src'),
+      },
+    },
+  }
 })
