@@ -1,18 +1,24 @@
-name: Build PR extension
+name: Build extension
 
 on:
   pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    env:
+      ARTIFACT_NAME: layered-cinema-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || 'main' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -32,14 +38,13 @@ jobs:
         id: upload-extension
         uses: actions/upload-artifact@v4
         with:
-          name: layered-cinema-pr-${{ github.event.pull_request.number }}
+          name: ${{ env.ARTIFACT_NAME }}
           path: dist/
           if-no-files-found: error
           retention-days: 14
 
       - name: Write build summary
         env:
-          ARTIFACT_NAME: layered-cinema-pr-${{ github.event.pull_request.number }}
           ARTIFACT_URL: ${{ steps.upload-extension.outputs.artifact-url }}
         run: |
           {
