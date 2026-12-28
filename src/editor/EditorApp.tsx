@@ -305,8 +305,7 @@ export default function EditorApp({
       const vid = extractYoutubeVideoId(v.youtubeLink);
       if (!vid) continue;
       const start = extractStartParam(v.youtubeLink);
-      const end =
-        start != null && v.duration != null ? start + v.duration : undefined;
+      const end = v.duration != null ? (start ?? 0) + v.duration : undefined;
       items.push({
         type: 'youtube',
         videoId: vid,

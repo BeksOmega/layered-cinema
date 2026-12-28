@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useRef, useState } from 'react';
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { type Artifact, KEBAB_RE, type Link, type Video } from '@/lib/schema';
 import { cn } from '@/lib/utils';
@@ -88,56 +88,71 @@ function ChevronRight() {
 }
 
 // Shared input style for the dark theme
-const inputClass = cn(
+const baseInputClass = cn(
   'font-instrument-sans bg-transparent text-[#bdb5a2] text-[13px] leading-[1.78]',
   'border border-[#2a2418] rounded-[2px] px-2.5 py-1.5',
-  'placeholder:text-[#4a4438]',
+  'placeholder:text-[#554e41]',
   'focus:outline-none focus:border-[#4a3a2a] focus:ring-0',
-  'transition-colors duration-150 w-full',
+  'transition-colors duration-150',
 );
+
+const inputClass = cn(baseInputClass, 'w-full');
 
 const sectionLabelClass =
   'font-cinzel text-brick-red-500 text-[10.5px] font-normal whitespace-nowrap tracking-[0.22em] uppercase mb-2';
 
+function parseOptionalDuration(raw: string): number | undefined {
+  if (raw.trim() === '') return undefined;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isNaN(parsed) ? undefined : parsed;
+}
+
 interface EditableVideoRowProps {
+  index: number;
   video: Partial<Video>;
   onChange: (v: Partial<Video>) => void;
   onRemove: () => void;
 }
 
 function EditableVideoRow({
+  index,
   video,
   onChange,
   onRemove,
 }: EditableVideoRowProps) {
+  const n = index + 1;
   return (
     <div
       className="flex flex-col gap-1.5 p-2 rounded-[2px]"
       style={{ background: '#13110e', border: '1px solid #1c1a14' }}
     >
       <input
+        aria-label={`Video ${n} YouTube link`}
         className={inputClass}
-        placeholder="youtu.be link"
+        placeholder="https://youtu.be/VIDEO_ID"
         value={video.youtubeLink ?? ''}
         onChange={(e) => onChange({ ...video, youtubeLink: e.target.value })}
         style={{ fontSize: '12px' }}
       />
-      <div className="flex gap-1.5">
+      <div className="flex items-center gap-1.5">
         <input
-          className={inputClass}
+          aria-label={`Video ${n} duration (seconds)`}
+          className={cn(baseInputClass, 'min-w-0 flex-1')}
           placeholder="duration (s)"
           type="number"
           min={1}
           value={video.duration ?? ''}
-          onChange={(e) => {
-            const val =
-              e.target.value === '' ? undefined : parseInt(e.target.value, 10);
-            onChange({ ...video, duration: val });
-          }}
+          onChange={(e) =>
+            onChange({
+              ...video,
+              duration: parseOptionalDuration(e.target.value),
+            })
+          }
           style={{ fontSize: '12px' }}
         />
         <select
-          className={cn(inputClass, 'appearance-none cursor-pointer')}
+          aria-label={`Video ${n} type`}
+          className={cn(baseInputClass, 'w-32 flex-none cursor-pointer')}
           value={video.type ?? ''}
           onChange={(e) => {
             const val = e.target.value as Video['type'];
@@ -152,10 +167,11 @@ function EditableVideoRow({
           <option value="press">press</option>
         </select>
         <Button
+          type="button"
           variant="ghost"
           onClick={onRemove}
           aria-label="Remove video"
-          className="flex-none h-auto px-2 py-1 text-[#4a4438] hover:text-brick-red-500 hover:bg-transparent transition-colors duration-150 text-[13px]"
+          className="flex-none h-auto px-2 py-1 text-[#6b6254] hover:text-brick-red-500 hover:bg-transparent transition-colors duration-150 text-[13px]"
         >
           ×
         </Button>
@@ -165,34 +181,44 @@ function EditableVideoRow({
 }
 
 interface EditableLinkRowProps {
+  index: number;
   link: Partial<Link>;
   onChange: (l: Partial<Link>) => void;
   onRemove: () => void;
 }
 
-function EditableLinkRow({ link, onChange, onRemove }: EditableLinkRowProps) {
+function EditableLinkRow({
+  index,
+  link,
+  onChange,
+  onRemove,
+}: EditableLinkRowProps) {
+  const n = index + 1;
   return (
     <div
       className="flex flex-col gap-1.5 p-2 rounded-[2px]"
       style={{ background: '#13110e', border: '1px solid #1c1a14' }}
     >
       <input
+        aria-label={`Link ${n} URL`}
         className={inputClass}
-        placeholder="URL"
+        placeholder="https://example.com/article"
         value={link.url ?? ''}
         onChange={(e) => onChange({ ...link, url: e.target.value })}
         style={{ fontSize: '12px' }}
       />
-      <div className="flex gap-1.5">
+      <div className="flex items-center gap-1.5">
         <input
-          className={cn(inputClass, 'flex-1')}
+          aria-label={`Link ${n} title`}
+          className={cn(baseInputClass, 'min-w-0 flex-1')}
           placeholder="title"
           value={link.title ?? ''}
           onChange={(e) => onChange({ ...link, title: e.target.value })}
           style={{ fontSize: '12px' }}
         />
         <select
-          className={cn(inputClass, 'appearance-none cursor-pointer')}
+          aria-label={`Link ${n} type`}
+          className={cn(baseInputClass, 'w-28 flex-none cursor-pointer')}
           value={link.type ?? ''}
           onChange={(e) => {
             const val = e.target.value as Link['type'];
@@ -207,10 +233,11 @@ function EditableLinkRow({ link, onChange, onRemove }: EditableLinkRowProps) {
           <option value="other">other</option>
         </select>
         <Button
+          type="button"
           variant="ghost"
           onClick={onRemove}
           aria-label="Remove link"
-          className="flex-none h-auto px-2 py-1 text-[#4a4438] hover:text-brick-red-500 hover:bg-transparent transition-colors duration-150 text-[13px]"
+          className="flex-none h-auto px-2 py-1 text-[#6b6254] hover:text-brick-red-500 hover:bg-transparent transition-colors duration-150 text-[13px]"
         >
           ×
         </Button>
@@ -253,6 +280,17 @@ export default function Details({
   const [newLink, setNewLink] = useState<Partial<Link>>({});
 
   const tagInputRef = useRef<HTMLInputElement>(null);
+  const prevArtifactRef = useRef(artifact);
+
+  useEffect(() => {
+    if (artifact === prevArtifactRef.current) return;
+    prevArtifactRef.current = artifact;
+    setEditTitle(artifact?.title ?? title ?? '');
+    setEditDescription(artifact?.description ?? description);
+    setEditTags(artifact?.tags ?? tags);
+    setEditVideos(artifact?.videos ?? []);
+    setEditLinks(artifact?.links ?? []);
+  }, [artifact, title, description, tags]);
 
   function emitChange(
     patch: Partial<{
@@ -325,11 +363,26 @@ export default function Details({
   }
 
   function handleAddVideo() {
-    if (!newVideo.youtubeLink) return;
-    const next = [...editVideos, newVideo];
+    const youtubeLink = newVideo.youtubeLink?.trim();
+    if (!youtubeLink) return;
+    const entry: Partial<Video> = {
+      youtubeLink,
+      ...(newVideo.duration != null && !Number.isNaN(newVideo.duration)
+        ? { duration: newVideo.duration }
+        : {}),
+      ...(newVideo.type ? { type: newVideo.type } : {}),
+    };
+    const next = [...editVideos, entry];
     setEditVideos(next);
     setNewVideo({});
     emitChange({ videos: next });
+  }
+
+  function handleNewVideoKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'Enter' && newVideo.youtubeLink?.trim()) {
+      e.preventDefault();
+      handleAddVideo();
+    }
   }
 
   function handleLinkChange(i: number, l: Partial<Link>) {
@@ -345,11 +398,25 @@ export default function Details({
   }
 
   function handleAddLink() {
-    if (!newLink.url || !newLink.title) return;
-    const next = [...editLinks, newLink];
+    const url = newLink.url?.trim();
+    const linkTitle = newLink.title?.trim();
+    if (!url || !linkTitle) return;
+    const entry: Partial<Link> = {
+      url,
+      title: linkTitle,
+      ...(newLink.type ? { type: newLink.type } : {}),
+    };
+    const next = [...editLinks, entry];
     setEditLinks(next);
     setNewLink({});
     emitChange({ links: next });
+  }
+
+  function handleNewLinkKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'Enter' && newLink.url?.trim() && newLink.title?.trim()) {
+      e.preventDefault();
+      handleAddLink();
+    }
   }
 
   const hasMedia = media.length > 0;
@@ -378,7 +445,7 @@ export default function Details({
     <div
       className={cn(
         inline
-          ? 'w-full overflow-y-auto'
+          ? 'relative w-full overflow-y-auto'
           : 'fixed bottom-6 right-6 z-[9999999] w-[400px] max-h-[78vh] overflow-hidden',
         'flex flex-col',
         'rounded-[2px]',
@@ -606,11 +673,14 @@ export default function Details({
 
             {/* Videos */}
             <div>
-              <div className={sectionLabelClass}>Videos</div>
+              <div className={sectionLabelClass}>
+                Videos ({editVideos.length})
+              </div>
               <div className="space-y-1.5">
                 {editVideos.map((vid, i) => (
                   <EditableVideoRow
                     key={i}
+                    index={i}
                     video={vid}
                     onChange={(v) => handleVideoChange(i, v)}
                     onRemove={() => handleRemoveVideo(i)}
@@ -622,36 +692,43 @@ export default function Details({
                 className="mt-1.5 flex flex-col gap-1.5 p-2 rounded-[2px]"
                 style={{ background: '#13110e', border: '1px dashed #2a2418' }}
               >
-                <p className="font-cinzel text-[9px] tracking-[0.18em] uppercase text-[#4a4438]">
+                <p className="font-cinzel text-[9px] tracking-[0.18em] uppercase text-[#8d8472]">
                   Add video
                 </p>
                 <input
+                  aria-label="New video YouTube link"
                   className={inputClass}
-                  placeholder="youtu.be link"
+                  placeholder="https://youtu.be/VIDEO_ID"
                   value={newVideo.youtubeLink ?? ''}
                   onChange={(e) =>
                     setNewVideo({ ...newVideo, youtubeLink: e.target.value })
                   }
+                  onKeyDown={handleNewVideoKeyDown}
                   style={{ fontSize: '12px' }}
                 />
-                <div className="flex gap-1.5">
+                <div className="flex items-center gap-1.5">
                   <input
-                    className={inputClass}
+                    aria-label="New video duration (seconds)"
+                    className={cn(baseInputClass, 'min-w-0 flex-1')}
                     placeholder="duration (s)"
                     type="number"
                     min={1}
                     value={newVideo.duration ?? ''}
-                    onChange={(e) => {
-                      const val =
-                        e.target.value === ''
-                          ? undefined
-                          : parseInt(e.target.value, 10);
-                      setNewVideo({ ...newVideo, duration: val });
-                    }}
+                    onChange={(e) =>
+                      setNewVideo({
+                        ...newVideo,
+                        duration: parseOptionalDuration(e.target.value),
+                      })
+                    }
+                    onKeyDown={handleNewVideoKeyDown}
                     style={{ fontSize: '12px' }}
                   />
                   <select
-                    className={cn(inputClass, 'appearance-none cursor-pointer')}
+                    aria-label="New video type"
+                    className={cn(
+                      baseInputClass,
+                      'w-32 flex-none cursor-pointer',
+                    )}
                     value={newVideo.type ?? ''}
                     onChange={(e) => {
                       const val = e.target.value as Video['type'];
@@ -666,15 +743,17 @@ export default function Details({
                     <option value="press">press</option>
                   </select>
                   <Button
+                    type="button"
                     variant="outline"
                     onClick={handleAddVideo}
-                    disabled={!newVideo.youtubeLink}
+                    disabled={!newVideo.youtubeLink?.trim()}
+                    aria-label="Add video"
                     className={cn(
-                      'flex-none h-auto px-3 py-1 rounded-[2px]',
-                      'text-[10.5px] font-normal tracking-[0.06em]',
-                      'text-[#6b6254] border-[#2a2418] bg-transparent',
-                      'hover:text-brick-red-500 hover:border-brick-red-900 hover:bg-[rgba(214,16,69,0.06)]',
-                      'disabled:opacity-30 disabled:cursor-not-allowed',
+                      'flex-none h-auto px-3 py-1.5 rounded-[2px]',
+                      'text-[11px] font-normal tracking-[0.06em]',
+                      'text-[#bdb5a2] border-[#2a2418] bg-transparent',
+                      'hover:text-brick-red-400 hover:border-brick-red-800 hover:bg-[rgba(214,16,69,0.08)]',
+                      'disabled:opacity-40 disabled:cursor-not-allowed',
                       'transition-all duration-150',
                     )}
                   >
@@ -686,11 +765,14 @@ export default function Details({
 
             {/* Links */}
             <div>
-              <div className={sectionLabelClass}>Links</div>
+              <div className={sectionLabelClass}>
+                Links ({editLinks.length})
+              </div>
               <div className="space-y-1.5">
                 {editLinks.map((lnk, i) => (
                   <EditableLinkRow
                     key={i}
+                    index={i}
                     link={lnk}
                     onChange={(l) => handleLinkChange(i, l)}
                     onRemove={() => handleRemoveLink(i)}
@@ -702,30 +784,38 @@ export default function Details({
                 className="mt-1.5 flex flex-col gap-1.5 p-2 rounded-[2px]"
                 style={{ background: '#13110e', border: '1px dashed #2a2418' }}
               >
-                <p className="font-cinzel text-[9px] tracking-[0.18em] uppercase text-[#4a4438]">
+                <p className="font-cinzel text-[9px] tracking-[0.18em] uppercase text-[#8d8472]">
                   Add link
                 </p>
                 <input
+                  aria-label="New link URL"
                   className={inputClass}
-                  placeholder="URL"
+                  placeholder="https://example.com/article"
                   value={newLink.url ?? ''}
                   onChange={(e) =>
                     setNewLink({ ...newLink, url: e.target.value })
                   }
+                  onKeyDown={handleNewLinkKeyDown}
                   style={{ fontSize: '12px' }}
                 />
-                <div className="flex gap-1.5">
+                <div className="flex items-center gap-1.5">
                   <input
-                    className={cn(inputClass, 'flex-1')}
+                    aria-label="New link title"
+                    className={cn(baseInputClass, 'min-w-0 flex-1')}
                     placeholder="title"
                     value={newLink.title ?? ''}
                     onChange={(e) =>
                       setNewLink({ ...newLink, title: e.target.value })
                     }
+                    onKeyDown={handleNewLinkKeyDown}
                     style={{ fontSize: '12px' }}
                   />
                   <select
-                    className={cn(inputClass, 'appearance-none cursor-pointer')}
+                    aria-label="New link type"
+                    className={cn(
+                      baseInputClass,
+                      'w-28 flex-none cursor-pointer',
+                    )}
                     value={newLink.type ?? ''}
                     onChange={(e) => {
                       const val = e.target.value as Link['type'];
@@ -740,15 +830,17 @@ export default function Details({
                     <option value="other">other</option>
                   </select>
                   <Button
+                    type="button"
                     variant="outline"
                     onClick={handleAddLink}
-                    disabled={!newLink.url || !newLink.title}
+                    disabled={!newLink.url?.trim() || !newLink.title?.trim()}
+                    aria-label="Add link"
                     className={cn(
-                      'flex-none h-auto px-3 py-1 rounded-[2px]',
-                      'text-[10.5px] font-normal tracking-[0.06em]',
-                      'text-[#6b6254] border-[#2a2418] bg-transparent',
-                      'hover:text-brick-red-500 hover:border-brick-red-900 hover:bg-[rgba(214,16,69,0.06)]',
-                      'disabled:opacity-30 disabled:cursor-not-allowed',
+                      'flex-none h-auto px-3 py-1.5 rounded-[2px]',
+                      'text-[11px] font-normal tracking-[0.06em]',
+                      'text-[#bdb5a2] border-[#2a2418] bg-transparent',
+                      'hover:text-brick-red-400 hover:border-brick-red-800 hover:bg-[rgba(214,16,69,0.08)]',
+                      'disabled:opacity-40 disabled:cursor-not-allowed',
                       'transition-all duration-150',
                     )}
                   >
